@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  // The hash tab is the default view, but the page itself must always open
+  // at the top. Remove any stale #hash/#crypto anchor before the browser
+  // performs its initial anchor scroll.
+  if (location.hash === "#hash" || location.hash === "#crypto") {
+    try {
+      history.replaceState(null, document.title, location.pathname + location.search);
+    } catch (e) {
+      location.hash = "";
+    }
+  }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.scrollTo(0, 0);
+})();
+</script>
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asfáleia — Live Hash Generator & Password Cipher Tool</title>
+<meta name="description" content="Hash text or files live with MD5, SHA-2, SHA-3, BLAKE3 and more, then encrypt or decrypt with a password. Safety-rated algorithms, 100% in your browser." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" />
+<style>
+  :root{
+    --background:oklch(0.16 0.035 22);
+    --foreground:oklch(0.9 0.02 30);
+    --card:oklch(0.2 0.04 22);
+    --primary:oklch(0.63 0.21 25);
+    --primary-foreground:oklch(0.14 0.03 22);
+    --muted-foreground:oklch(0.66 0.04 25);
+    --border:oklch(0.32 0.06 24);
+    --input:oklch(0.3 0.06 24);
+    --accent:oklch(0.72 0.18 45);
+    --safe:oklch(0.75 0.19 145);
+    --caution:oklch(0.85 0.17 95);
+    --warn:oklch(0.76 0.18 60);
+    --danger:oklch(0.68 0.23 22);
+  }
+  *{box-sizing:border-box;border-color:var(--border);}
+  html,body{margin:0;padding:0;}
+  body{
+    background-color:var(--background);
+    color:var(--foreground);
+    font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% -10%, oklch(0.3 0.09 25 / 0.28), transparent 72%),
+      linear-gradient(oklch(0.63 0.21 25 / 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(0.63 0.21 25 / 0.03) 1px, transparent 1px);
+    background-size:100% 100%,44px 44px,44px 44px;
+    background-attachment:fixed;
+  }
+  main{max-width:56rem;margin:0 auto;padding:3.5rem 1rem;}
+  @media(min-width:640px){main{padding:5rem 2rem;}}
+  .byline{font-size:.75rem;letter-spacing:.2em;color:color-mix(in oklab,var(--primary) 70%,transparent);margin:0;}
+  h1{font-size:3rem;line-height:1.1;margin:0;letter-spacing:-.02em;}
+  @media(min-width:640px){h1{font-size:3.75rem;}}
+  #title-wrap{display:inline-block;margin-top:1rem;cursor:pointer;outline:none;
+    transition:text-shadow .3s ease;}
+#title-wrap{position:relative;isolation:isolate;}
+#title-wrap::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:0;
+  height:0;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  pointer-events:none;
+  z-index:-1;
+  opacity:0;
+  background:radial-gradient(
+    circle,
+    color-mix(in oklab,var(--primary) 55%,transparent) 0%,
+    color-mix(in oklab,var(--primary) 28%,transparent) 22%,
+    color-mix(in oklab,var(--primary) 12%,transparent) 48%,
+    transparent 72%
+  );
+}
+#title-wrap:hover::after{
+  animation:title-radial-pulse 1.35s cubic-bezier(.16,.72,.28,1) forwards;
+}
+@keyframes title-radial-pulse{
+  0%{
+    width:0;
+    height:0;
+    opacity:.9;
+  }
+  18%{
+    width:150px;
+    height:150px;
+    opacity:.78;
+  }
+  48%{
+    width:430px;
+    height:180px;
+    opacity:.48;
+  }
+  78%{
+    width:700px;
+    height:230px;
+    opacity:.18;
+  }
+  100%{
+    width:900px;
+    height:260px;
+    opacity:0;
+  }
+}
+
+  .glow-char{color:var(--primary);
+    text-shadow:0 0 6px color-mix(in oklab,var(--primary) 80%,transparent),
+                0 0 18px color-mix(in oklab,var(--primary) 55%,transparent);}
+  #etym{margin-top:1rem;font-size:1.125rem;color:var(--primary);}
+  .lede{margin-top:1.5rem;max-width:42rem;font-size:.875rem;line-height:1.75rem;color:var(--muted-foreground);
+
+    text-shadow:
+      0 0 4px rgba(255, 45, 75, 0.34),
+      0 0 10px rgba(255, 45, 75, 0.22),
+      0 0 20px rgba(255, 45, 75, 0.13),
+      0 0 34px rgba(255, 45, 75, 0.07);
+}
+  hr{margin-top:2.5rem;border:0;border-top:1px solid var(--border);}
+  .panel{border:1px solid var(--border);border-radius:2px;padding:1.5rem;
+    background-color:color-mix(in oklab,var(--card) 55%,transparent);backdrop-filter:blur(2px);margin-top:2rem;}
+  .panel h2{display:flex;align-items:center;gap:.5rem;font-size:.75rem;font-weight:700;
+    letter-spacing:.22em;color:var(--primary);margin:0 0 1.25rem;}
+  .panel h2 span.dot{width:.625rem;height:.625rem;background:var(--primary);display:inline-block;}
+  label.field{display:block;font-size:11px;letter-spacing:.18em;color:var(--muted-foreground);}
+  textarea,select,input[type=password]{width:100%;margin-top:.5rem;border:1px solid var(--input);
+    border-radius:2px;background-color:color-mix(in oklab,var(--card) 60%,transparent);
+    color:var(--foreground);font-family:inherit;font-size:.875rem;letter-spacing:normal;
+    padding:.5rem .75rem;outline:none;resize:vertical;}
+  textarea:focus,select:focus,input:focus{border-color:color-mix(in oklab,var(--primary) 70%,transparent);}
+  .meta{font-size:11px;color:var(--muted-foreground);}
+  .row{display:grid;gap:.4rem;border-top:1px solid color-mix(in oklab,var(--border) 60%,transparent);padding-top:.6rem;margin-top:.6rem;}
+  @media(min-width:640px){.row{grid-template-columns:175px 1fr auto;align-items:start;}}
+  .algo{font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--primary);margin:0 0 .35rem;}
+  .digest{word-break:break-all;border:1px solid var(--input);border-radius:2px;
+    background-color:color-mix(in oklab,var(--card) 60%,transparent);padding:.5rem .75rem;font-size:.75rem;margin:0;}
+  .note{margin:.25rem 0 0;font-size:11px;line-height:1.25rem;color:var(--muted-foreground);}
+  .chip{display:inline-flex;align-items:center;gap:.375rem;}
+  .chip{position:relative;}
+  .chip b{border:1px solid;border-radius:2px;padding:.1rem .35rem;font-size:10px;letter-spacing:.15em;}
+  .chip .green{box-shadow:0 0 7px color-mix(in oklab,var(--safe) 18%,transparent);}
+  .chip .yellow{box-shadow:0 0 7px color-mix(in oklab,var(--caution) 18%,transparent);}
+  .chip .orange{box-shadow:0 0 7px color-mix(in oklab,var(--warn) 18%,transparent);}
+  .chip .red{box-shadow:0 0 7px color-mix(in oklab,var(--danger) 18%,transparent);}
+  .green{color:var(--safe);border-color:color-mix(in oklab,var(--safe) 40%,transparent);background:color-mix(in oklab,var(--safe) 15%,transparent);}
+  .yellow{color:var(--caution);border-color:color-mix(in oklab,var(--caution) 40%,transparent);background:color-mix(in oklab,var(--caution) 15%,transparent);}
+  .orange{color:var(--warn);border-color:color-mix(in oklab,var(--warn) 40%,transparent);background:color-mix(in oklab,var(--warn) 15%,transparent);}
+  .red{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,transparent);background:color-mix(in oklab,var(--danger) 15%,transparent);}
+  .tag-new{color:var(--accent);border-color:color-mix(in oklab,var(--accent) 50%,transparent);background:color-mix(in oklab,var(--accent) 10%,transparent);}
+  .tag-legacy{color:var(--muted-foreground);border-color:var(--border);}
+  .actions{display:flex;gap:.3rem;flex-shrink:0;align-items:flex-start;}
+  button{font-family:inherit;cursor:pointer;}
+  .btn{display:inline-flex;align-items:center;gap:.375rem;border:1px solid var(--border);border-radius:2px;
+    background:var(--card);padding:.32rem .55rem;font-size:10px;font-weight:700;letter-spacing:.12em;
+    color:var(--muted-foreground);transition:color .15s,border-color .15s;}
+  .btn:hover:not(:disabled){color:var(--primary);border-color:color-mix(in oklab,var(--primary) 60%,transparent);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn-primary{background:var(--primary);color:var(--primary-foreground);border:0;border-radius:2px;
+    padding:.5rem 1rem;font-size:11px;font-weight:700;letter-spacing:.15em;}
+  .btn-primary:hover{opacity:.9;}
+  .toggle{display:inline-flex;align-items:center;gap:.375rem;border:1px solid var(--border);border-radius:2px;
+    background:transparent;padding:.375rem .75rem;font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--muted-foreground);}
+  .toggle[aria-pressed=true]{border-color:var(--primary);background:color-mix(in oklab,var(--primary) 15%,transparent);color:var(--primary);
+    box-shadow:0 0 10px color-mix(in oklab,var(--primary) 12%,transparent),inset 0 0 8px color-mix(in oklab,var(--primary) 5%,transparent);}
+  .toggle[aria-pressed=false]{opacity:.72;}
+  .drop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;
+    border:1px dashed var(--border);border-radius:2px;background:color-mix(in oklab,var(--card) 40%,transparent);padding:.625rem .75rem;}
+  .drop.dragging{border-color:color-mix(in oklab,var(--primary) 70%,transparent);background:color-mix(in oklab,var(--primary) 5%,transparent);}
+  .drop.ready{border-color:color-mix(in oklab,var(--safe) 45%,transparent);background:color-mix(in oklab,var(--safe) 4%,transparent);}
+  .drop.ready .meta{color:var(--safe);}
+  .local-badge{display:inline-flex;align-items:center;gap:.4rem;border:1px solid color-mix(in oklab,var(--safe) 30%,transparent);
+    color:var(--safe);background:color-mix(in oklab,var(--safe) 7%,transparent);border-radius:2px;
+    padding:.22rem .45rem;font-size:10px;font-weight:700;letter-spacing:.12em;}
+  .local-dot{width:6px;height:6px;border-radius:50%;background:var(--safe);box-shadow:0 0 7px color-mix(in oklab,var(--safe) 70%,transparent);}
+  .live-badge{display:inline-flex;align-items:center;gap:.4rem;color:var(--safe);font-size:10px;letter-spacing:.14em;}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px color-mix(in oklab,var(--safe) 65%,transparent);animation:pulseLive 1.7s ease-in-out infinite;}
+  @keyframes pulseLive{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+  .hash-flash{animation:hashFlash .55s ease;}
+  @keyframes hashFlash{0%{box-shadow:0 0 0 transparent}35%{box-shadow:0 0 14px color-mix(in oklab,var(--primary) 28%,transparent);border-color:color-mix(in oklab,var(--primary) 45%,transparent)}100%{box-shadow:0 0 0 transparent}}
+  .algo-info{position:relative;cursor:help;display:inline-flex;margin-left:.25rem;color:var(--muted-foreground);font-size:10px;}
+  .algo-info:hover .algo-tooltip{display:block;} .algo-info:focus .algo-tooltip,.algo-info:focus-within .algo-tooltip{display:block;}
+  .algo-tooltip{display:none;position:absolute;z-index:20;left:0;top:1.25rem;width:260px;padding:.65rem .75rem;
+    border:1px solid var(--border);border-radius:2px;background:var(--card);box-shadow:0 8px 30px rgba(0,0,0,.35);
+    color:var(--muted-foreground);font-size:10px;line-height:1.5;font-weight:400;letter-spacing:normal;}
+  .algo-tooltip strong{color:var(--foreground);}
+  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:.45rem 1rem;margin:.75rem 0 1rem;}
+  .status-item{display:flex;align-items:center;gap:.45rem;font-size:10px;letter-spacing:.1em;color:var(--muted-foreground);}
+  .status-item .s-dot{width:6px;height:6px;border-radius:50%;background:var(--safe);box-shadow:0 0 6px color-mix(in oklab,var(--safe) 55%,transparent);}
+  .system-footer{margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);}
+  .system-title{text-align:left;color:var(--primary);font-size:10px;letter-spacing:.18em;font-weight:700;margin:0 0 .65rem;}
+  .footer-credit{text-align:center;margin-top:1.25rem;}
+  .grid2{display:grid;gap:1rem;margin-top:1.25rem;}
+  @media(min-width:640px){.grid2{grid-template-columns:1fr 1fr;}}
+  .error{border:1px solid color-mix(in oklab,var(--danger) 40%,transparent);
+    background:color-mix(in oklab,var(--danger) 10%,transparent);color:var(--danger);
+    border-radius:2px;padding:.5rem .75rem;font-size:11px;}
+  .warnline{display:flex;gap:.5rem;font-size:11px;line-height:1.25rem;color:var(--muted-foreground);}
+  footer{margin-top:3.5rem;border-top:1px solid var(--border);padding-top:1.5rem;
+    text-align:center;font-size:11px;line-height:1.5rem;color:var(--muted-foreground);}
+  footer p.name{color:var(--foreground);margin:0;}
+  footer p{margin:0;}
+  .spacer{height:1.5rem;}
+
+  /* iPad / Safari refinements */
+  html { -webkit-text-size-adjust: 100%; }
+  body { -webkit-tap-highlight-color: transparent; }
+  button, .btn, .toggle, .drop, label { -webkit-user-select: none; user-select: none; }
+  button, .btn, .toggle { min-height: 38px; touch-action: manipulation; }
+  textarea, input, select { font-size: 16px; } /* prevents iOS Safari zoom on focus */
+  textarea { -webkit-appearance: none; appearance: none; }
+  .card, .panel, .row, .drop { min-width: 0; }
+  .digest { overflow-wrap: anywhere; word-break: break-word; }
+  .actions { flex-wrap: wrap; }
+  @media (max-width: 900px) {
+    .wrap, main, .container { width: min(100% - 28px, 1000px); }
+    .row { grid-template-columns: 150px minmax(0, 1fr) auto !important; }
+  }
+  @media (max-width: 700px) {
+    .row { grid-template-columns: 1fr !important; }
+    .actions { width: 100%; }
+    .actions .btn { flex: 1 1 auto; }
+    .status-grid { grid-template-columns: 1fr; }
+    .algo-tooltip { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
+  }
+  @supports (padding: env(safe-area-inset-bottom)) {
+    footer { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  }
+
+
+  /* iPad/tablet hash readability */
+  .digest {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    letter-spacing: .01em;
+  }
+  @media (max-width: 900px) {
+    #hash-rows .row {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) auto !important;
+      grid-template-areas:
+        "name actions"
+        "digest digest" !important;
+      gap: .45rem .75rem !important;
+      align-items: start !important;
+    }
+    #hash-rows .row > div:first-child {
+      grid-area: name;
+      min-width: 0;
+    }
+    #hash-rows .row > div:nth-child(2) {
+      grid-area: digest;
+      min-width: 0;
+      width: 100%;
+    }
+    #hash-rows .row > .actions {
+      grid-area: actions;
+      justify-content: flex-end;
+      width: auto;
+    }
+    #hash-rows .digest {
+      width: 100%;
+      max-width: 100%;
+      padding: .5rem .6rem;
+      border: 1px solid color-mix(in oklab,var(--border) 75%,transparent);
+      border-radius: 2px;
+      background: color-mix(in oklab,var(--card) 70%,transparent);
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+    #hash-rows .note {
+      margin-top: .4rem;
+    }
+  }
+  @media (max-width: 520px) {
+    #hash-rows .row {
+      grid-template-columns: 1fr !important;
+      grid-template-areas:
+        "name"
+        "actions"
+        "digest" !important;
+    }
+    #hash-rows .row > .actions {
+      justify-content: flex-start;
+    }
+  }
+
+
+  .coming-soon {
+    cursor: not-allowed !important;
+    opacity: .48;
+    border-style: dashed !important;
+  }
+  .coming-label {
+    display: inline-block;
+    margin-left: .35rem;
+    padding: .08rem .28rem;
+    border: 1px solid color-mix(in oklab,var(--primary) 45%,transparent);
+    color: var(--primary);
+    font-size: 8px;
+    letter-spacing: .08em;
+    vertical-align: middle;
+  }
+
+
+  .coming-soon {
+    cursor: not-allowed !important;
+    opacity: 1 !important;
+    border-style: dashed !important;
+    color: var(--muted-foreground) !important;
+  }
+  .coming-label {
+    display: inline-block;
+    margin-left: .4rem;
+    padding: .08rem .3rem;
+    border: 1px solid color-mix(in oklab,var(--primary) 55%,transparent);
+    color: var(--primary);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    vertical-align: middle;
+  }
+  .file-coming-soon {
+    display: flex !important;
+    align-items: center;
+    gap: .8rem;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    border-color: color-mix(in oklab,var(--primary) 28%,var(--border)) !important;
+    background: color-mix(in oklab,var(--primary) 3%,transparent) !important;
+  }
+  .file-lock { font-size: 18px; opacity: .75; }
+  .coming-soon-main {
+    margin: .15rem 0 0;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .2em;
+  }
+
+
+  .password-required {
+    animation: passwordRequired .45s ease;
+  }
+  @keyframes passwordRequired {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+@media (max-width: 850px) {
+}
+
+
+
+/* ===== Modern split-panel UI ===== */
+:root{--pink:var(--primary);--purple:color-mix(in oklab,var(--primary) 75%,var(--accent));--deep:oklch(0.13 0.025 22);}
+html{scroll-behavior:smooth}
+body{background-color:var(--background);background-image:radial-gradient(ellipse 80% 55% at 50% -15%,oklch(0.31 0.09 25 / .18),transparent 70%),linear-gradient(oklch(0.63 0.21 25 / .025) 1px,transparent 1px),linear-gradient(90deg,oklch(0.63 0.21 25 / .025) 1px,transparent 1px);background-size:100% 100%,46px 46px,46px 46px}
+.app-shell{width:min(1500px,calc(100% - 32px));margin:0 auto;padding:1.5rem 0 3rem}
+.hero{position:relative;min-height:170px;display:flex;align-items:center;padding:1rem 2.5rem 1.25rem 2rem;border-bottom:1px solid color-mix(in oklab,var(--border) 75%,transparent)}
+.hero-copy{max-width:760px}.byline{font-size:.72rem;letter-spacing:.22em}.hero h1{font-size:clamp(3.2rem,6vw,5rem);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in oklab,var(--foreground) 88%,var(--primary));text-shadow:0 0 28px color-mix(in oklab,var(--primary) 22%,transparent)}#title-wrap{margin-top:.4rem}.hero #etym{margin:.45rem 0 0;font-size:1rem}.lede{max-width:760px;margin:.8rem 0 0;font-size:.82rem;line-height:1.55}
+.top-nav{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);margin-bottom:1.2rem}.nav-item{padding:1rem 1.2rem;text-decoration:none;color:var(--muted-foreground);font-size:.8rem;letter-spacing:.06em;text-align:center;border-right:1px solid var(--border);transition:.2s}.nav-item:last-child{border-right:0}.nav-item span{color:var(--primary);font-size:1.1rem;margin-right:.45rem}.nav-item:hover,.nav-item.active{color:var(--foreground);background:color-mix(in oklab,var(--primary) 8%,transparent);box-shadow:inset 0 -3px 0 var(--primary)}
+.cipher-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.neo-card{border:1px solid color-mix(in oklab,var(--border) 95%,transparent);border-radius:14px;background:linear-gradient(145deg,color-mix(in oklab,var(--card) 78%,transparent),color-mix(in oklab,var(--deep) 70%,transparent));box-shadow:0 18px 50px rgba(0,0,0,.18);padding:1.15rem}.encrypt-card{border-color:color-mix(in oklab,var(--primary) 45%,var(--border));box-shadow:0 0 0 1px color-mix(in oklab,var(--primary) 8%,transparent),0 18px 55px rgba(0,0,0,.22)}.decrypt-card{border-color:color-mix(in oklab,var(--accent) 38%,var(--border))}.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;margin-bottom:1rem}.card-head h2{margin:0;color:var(--primary);font-size:1.05rem;letter-spacing:.06em}.decrypt-card .card-head h2{color:var(--accent)}.card-head p{margin:.3rem 0 0;color:var(--muted-foreground);font-size:.75rem}.head-icon{font-size:1.3rem;margin-right:.35rem}.local-badge{font-size:.58rem;letter-spacing:.08em;color:var(--muted-foreground);white-space:nowrap}.local-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px color-mix(in oklab,var(--safe) 60%,transparent);margin-right:.3rem}
+.field-grid{display:grid;grid-template-columns:1fr .9fr;gap:1rem}.field{font-size:.7rem;letter-spacing:.1em;color:var(--muted-foreground);min-width:0}.field select,.field input,.field textarea{margin-top:.45rem}.field select,.field input{height:44px}.field textarea{min-height:126px;border-radius:10px;padding:.75rem}.block-field{display:block;margin-top:1rem}.field select,.field input,.field textarea{width:100%;background:color-mix(in oklab,var(--deep) 70%,transparent);border:1px solid color-mix(in oklab,var(--border) 90%,transparent);color:var(--foreground);font-family:inherit;font-size:.82rem;outline:none}.field select:focus,.field input:focus,.field textarea:focus{border-color:color-mix(in oklab,var(--primary) 65%,transparent);box-shadow:0 0 0 2px color-mix(in oklab,var(--primary) 9%,transparent)}
+.segmented{display:flex;margin-top:.45rem;border-radius:9px;overflow:hidden;background:color-mix(in oklab,var(--deep) 75%,transparent)}.seg{flex:1;border:0;background:transparent;color:var(--muted-foreground);min-height:44px;font-family:inherit}.seg.active{background:var(--primary);color:var(--primary-foreground);box-shadow:0 0 18px color-mix(in oklab,var(--primary) 20%,transparent)}.seg.coming{cursor:not-allowed;opacity:.65}.seg small{display:block;font-size:8px;margin-top:2px;letter-spacing:.04em}.card-actions{display:grid;grid-template-columns:1.25fr 1fr;gap:.7rem;margin-top:.9rem}.primary-btn,.decrypt-btn,.secondary-btn{min-height:46px;border-radius:8px;font-family:inherit;font-weight:700;letter-spacing:.04em;border:1px solid transparent;cursor:pointer}.primary-btn{background:var(--primary);color:var(--primary-foreground);box-shadow:0 0 20px color-mix(in oklab,var(--primary) 18%,transparent)}.decrypt-btn{background:color-mix(in oklab,var(--accent) 80%,var(--primary));color:var(--primary-foreground);box-shadow:0 0 20px color-mix(in oklab,var(--accent) 15%,transparent)}.secondary-btn{background:color-mix(in oklab,var(--card) 85%,transparent);color:var(--foreground);border-color:var(--border)}.compact{width:auto;padding:0 1rem;min-height:42px}.ui-error{margin:.7rem 0 0;padding:.55rem .7rem;border-radius:8px;color:var(--danger);background:color-mix(in oklab,var(--danger) 10%,transparent);border:1px solid color-mix(in oklab,var(--danger) 35%,transparent);font-size:.7rem}.ui-output{margin:.7rem 0 0;padding:.75rem;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace;color:var(--foreground);background:color-mix(in oklab,var(--deep) 75%,transparent)}
+.hash-card{margin-top:1rem}.hash-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}.no-margin{margin:0}.hash-controls{display:grid;grid-template-columns:170px 200px minmax(240px,1fr) minmax(280px,1.15fr);gap:1rem;align-items:start}.hash-input-field textarea{min-height:76px}.hash-feature-output{display:flex;align-items:stretch;min-height:76px;margin-top:.45rem;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:color-mix(in oklab,var(--deep) 70%,transparent)}.hash-feature-output code{flex:1;padding:.75rem;font:12px/1.45 ui-monospace;color:var(--foreground);overflow-wrap:anywhere;word-break:break-all}.copy-square{width:52px;border:0;border-left:1px solid var(--border);background:transparent;color:var(--foreground);font-size:1.4rem;cursor:pointer}.hash-stats{font-size:.68rem;color:var(--muted-foreground);margin:.5rem 0}.all-hashes{margin-top:1rem;border-top:1px solid var(--border);padding-top:.8rem}.all-hashes summary{cursor:pointer;color:var(--primary);font-size:.68rem;letter-spacing:.1em}.all-hashes #hash-rows{margin-top:.8rem}.hidden-engine-actions{display:none!important}
+.safety-card{margin-top:1rem}.safety-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem}.safety-grid>div{display:grid;grid-template-columns:auto auto;column-gap:.5rem;padding:.8rem;border:1px solid var(--border);border-radius:9px;background:color-mix(in oklab,var(--deep) 60%,transparent)}.safety-grid span{grid-column:2;color:var(--muted-foreground);font-size:.65rem;margin-top:.2rem}.safety-grid strong{font-size:.7rem}.safety-dot{width:9px;height:9px;border-radius:50%;margin-top:.2rem;box-shadow:0 0 9px currentColor}.green{color:var(--safe);background:var(--safe)}.yellow{color:var(--caution);background:var(--caution)}.orange{color:var(--warn);background:var(--warn)}.red{color:var(--danger);background:var(--danger)}
+footer{margin-top:1.5rem}.name{color:var(--foreground)}
+#engine{position:absolute;left:-99999px;top:-99999px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}.hash-card #hash-input{display:none}.hash-card .hash-input-field:after{content:""}
+@media(max-width:1050px){.hash-controls{grid-template-columns:1fr 1fr}.hash-input-field,.hash-output-field{grid-column:span 2}.institution-logo{width:240px;right:1.25rem}.hero{padding-right:260px}}
+@media(max-width:760px){.app-shell{width:min(100% - 18px,1500px)}.institution-logo{position:relative;top:auto;right:auto;display:block;width:220px;margin:0 0 0 auto}.hero{min-height:0;padding:1rem 0 1.25rem;display:block}.hero h1{font-size:3rem}.top-nav{grid-template-columns:1fr}.nav-item{border-right:0;border-bottom:1px solid var(--border);text-align:left}.cipher-grid{grid-template-columns:1fr}.field-grid,.hash-controls,.safety-grid{grid-template-columns:1fr}.hash-input-field,.hash-output-field{grid-column:auto}.hash-head{align-items:flex-start;flex-direction:column}.hash-head .compact{width:100%}.card-actions{grid-template-columns:1fr}.neo-card{padding:1rem}}
+
+  /* App-style views: no page scrolling between the two main tools. */
+  #crypto, #hash {
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  body.view-hash #hash {
+    display: block;
+    opacity: 1;
+    transform: translateY(0);
+  }
+  body.view-hash #crypto {
+    display: none;
+  }
+  body.view-crypto #hash {
+    display: none;
+  }
+  body.view-crypto #crypto {
+    display: grid;
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .hash-safety-panel {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .hash-safety-title {
+    margin-bottom: .65rem;
+    color: var(--primary);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+  }
+  .hash-safety-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .55rem;
+  }
+  .hash-safety-grid > div {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: .45rem;
+    align-items: center;
+    padding: .55rem .65rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(255,255,255,.015);
+  }
+  .hash-safety-grid span:last-child {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: .68rem;
+    line-height: 1.25;
+  }
+  @media (max-width: 760px) {
+    .hash-safety-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+
+  .top-nav .nav-item { min-width: 0; }
+  .algorithm-field select { width: 100%; }
+  .algorithm-meta {
+    display: block;
+    min-height: 1rem;
+    margin-top: .45rem;
+    font-size: .68rem;
+    letter-spacing: .04em;
+    color: var(--muted-foreground);
+  }
+  .algo-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    align-items: center;
+    margin-top: .35rem;
+  }
+  .new-badge {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid color-mix(in oklab,var(--primary) 45%,transparent);
+    border-radius: 999px;
+    padding: .12rem .38rem;
+    color: var(--primary);
+    font-size: .58rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+  }
+  .modern-badge { opacity: .85; }
+  .legacy-badge { opacity: .7; }
+  .all-hashes { scroll-margin-top: 1rem; }
+  .hash-feature-output code { min-height: 1.4em; }
+
+
+  /* One scrollbar for the whole page; each tab simply swaps the visible view. */
+  html, body { min-height: 100%; }
+  html { overflow-y: auto; }
+  body { overflow-y: auto; overflow-x: hidden; }
+  .page-shell { min-height: 100vh; overflow: visible; }
+  .view-stage {
+    position: relative;
+    min-height: 0;
+    overflow: visible;
+  }
+  .view-stage > #hash,
+  .view-stage > #crypto {
+    min-height: 0;
+    overflow: visible;
+  }
+  body.view-hash #hash { display: block !important; }
+  body.view-hash #crypto { display: none !important; }
+  body.view-crypto #hash { display: none !important; }
+  body.view-crypto #crypto { display: grid !important; }
+  @media (max-width: 900px) {
+    .top-nav { grid-template-columns: 1fr 1fr !important; }
+  }
+
+
+  /* Safety labels: high-contrast text inside the coloured boxes. */
+  .chip b.green {
+    color: #07140b !important;
+    text-shadow: none;
+  }
+  .chip b.yellow {
+    color: #171200 !important;
+    text-shadow: none;
+  }
+  .chip b.orange {
+    color: #1b0b00 !important;
+    text-shadow: none;
+  }
+  .chip b.red {
+    color: #fff !important;
+    text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  }
+
+
+  /* Hash input must remain visible in the live UI. */
+  .hash-card #hash-input {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 100% !important;
+    min-height: 126px !important;
+    height: auto !important;
+    margin-top: .5rem !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    pointer-events: auto !important;
+  }
+  .hash-input-field {
+    display: block !important;
+    min-width: 0;
+  }
+
+
+  /* Hash Generator layout — modeled on the supplied reference. */
+  .hash-card { position: relative; }
+  .hash-head { align-items: flex-start; }
+  .hash-head .card-head { width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .hash-status { display: flex; gap: .9rem; color: #69d36e; font: 700 .62rem/1 ui-monospace, monospace; letter-spacing: .12em; padding-top: .35rem; }
+  .hash-status span:first-child { text-shadow: 0 0 8px rgba(105,211,110,.5); }
+  .hash-file-coming {
+    position: relative;
+    min-height: 60px;
+    margin: .5rem 0 1.7rem;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border: 1px dashed var(--border);
+    background: color-mix(in oklab, var(--deep) 82%, transparent);
+    color: var(--muted-foreground);
+    font: 700 .72rem/1.3 ui-monospace, monospace;
+    letter-spacing: .08em;
+  }
+  .hash-file-copy { flex: 1; }
+  .hash-file-coming .secondary-btn {
+    min-width: 80px;
+    opacity: .75;
+    cursor: not-allowed;
+  }
+  .hash-file-coming small {
+    position: absolute;
+    left: 1rem;
+    bottom: -1.15rem;
+    color: var(--primary);
+    font: 700 .55rem/1 ui-monospace, monospace;
+    letter-spacing: .08em;
+  }
+  .hash-text-label {
+    display: block;
+    margin-top: 1.9rem;
+    color: var(--muted-foreground);
+    font: 700 .7rem/1 ui-monospace, monospace;
+    letter-spacing: .16em;
+  }
+  .hash-text-wrap { margin-top: .55rem; }
+  .hash-text-wrap textarea {
+    display: block !important;
+    width: 100% !important;
+    min-height: 126px !important;
+    resize: vertical;
+    box-sizing: border-box;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .hash-stats { margin-top: .65rem; }
+  /* The selected-algorithm output box is intentionally removed from the visible layout. */
+  .hash-controls { display: none !important; }
+  .hash-card #hash-input { display: block !important; visibility: visible !important; }
+  @media (max-width: 760px) {
+    .hash-head .card-head { flex-direction: column; }
+    .hash-status { align-self: flex-start; }
+    .hash-file-coming { min-height: 72px; padding: .8rem; flex-wrap: wrap; }
+    .hash-file-coming .secondary-btn { margin-left: auto; }
+  }
+
+
+  /* Encrypt / Decrypt view — two equal side-by-side panels. */
+  .cipher-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+  }
+  .cipher-grid > .neo-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cipher-grid .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+  .cipher-grid .field-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .72fr);
+    gap: .8rem;
+    align-items: end;
+  }
+  .cipher-grid .segmented {
+    width: 100%;
+  }
+  .cipher-grid .block-field {
+    margin-top: .8rem;
+  }
+  .cipher-grid .block-field textarea {
+    width: 100%;
+    min-height: 126px;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+  .cipher-grid .card-actions {
+    margin-top: .8rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+    gap: .7rem;
+  }
+  .cipher-grid .card-actions button {
+    min-height: 46px;
+  }
+  .lock-icon {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+    letter-spacing: 0;
+    filter: saturate(.9);
+  }
+  .cipher-grid .ui-output {
+    margin-top: .8rem;
+    max-height: 180px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 820px) {
+    .cipher-grid {
+      grid-template-columns: 1fr;
+    }
+    .cipher-grid .field-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+
+  .lock-svg {
+    width: 1.05em;
+    height: 1.05em;
+    vertical-align: -.18em;
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .nav-lock {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    margin-right: .45rem;
+  }
+  .card-head h2 .lock-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card-actions .lock-svg {
+    width: 1em;
+    height: 1em;
+  }
+
+
+  /* Keep encryption methods visible even before the optional crypto module initializes. */
+  #encrypt-ui-select, #decrypt-ui-select {
+    display: block !important;
+    width: 100% !important;
+    min-height: 42px;
+    color: var(--foreground) !important;
+    background: var(--deep) !important;
+    border: 1px solid var(--border) !important;
+    opacity: 1 !important;
+  }
+  #encrypt-ui-select option, #decrypt-ui-select option {
+    color: #f5f5f5;
+    background: #111;
+  }
+  .method-select-row {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    width: 100%;
+    margin-top: .5rem;
+  }
+  .method-select-row select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    padding-right: 2.4rem !important;
+  }
+  .method-safety-badge {
+    position: static;
+    width: .85rem;
+    height: .85rem;
+    flex: 0 0 .85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    line-height: 1;
+  }
+  .method-safety-badge .safety-icon {
+    width: .48rem;
+    height: .48rem;
+    border-radius: 50%;
+    display: block;
+    background: currentColor;
+    box-shadow: 0 0 5px currentColor, 0 0 9px currentColor;
+  }
+    .encryption-safety-key .key-item em {
+      display: none;
+    }
+  }
+
+
+  /* Encryption safety key is a sibling of the crypto grid, exactly like the
+     Hash Generator's safety panel — never constrained by the card grid. */
+  #crypto-safety {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  #crypto-safety .hash-safety-title {
+    margin-bottom: .65rem;
+  }
+  #crypto-safety .hash-safety-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .55rem;
+  }
+  #crypto-safety .hash-safety-grid > div {
+    min-height: 3.5rem;
+    box-sizing: border-box;
+  }
+  body.view-hash #crypto-safety {
+    display: none;
+  }
+  body.view-crypto #crypto-safety {
+    display: block;
+  }
+  @media (max-width: 760px) {
+    #crypto-safety .hash-safety-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+
+  /* Hash Generator file input — enabled only for Hash, never for Encrypt/Decrypt. */
+  .hash-file-active {
+    position: relative;
+    min-height: 74px;
+    margin: .65rem 0 1.15rem;
+    padding: .75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border: 1px dashed var(--border);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--deep) 82%, transparent);
+    color: var(--muted-foreground);
+    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+    cursor: pointer;
+  }
+  .hash-file-active:hover,
+  .hash-file-active.dragging {
+    border-color: var(--primary);
+    background: color-mix(in oklab, var(--primary) 7%, var(--deep));
+    box-shadow: 0 0 18px color-mix(in oklab, var(--primary) 12%, transparent);
+  }
+  .hash-file-active.ready {
+    border-color: var(--safe);
+  }
+  .hash-file-active .hash-file-copy {
+    flex: 1;
+    font: 700 .72rem/1.4 ui-monospace, monospace;
+    letter-spacing: .08em;
+  }
+  .hash-file-active .hash-file-copy small {
+    display: block;
+    margin-top: .35rem;
+    color: var(--primary);
+    font: 700 .55rem/1 ui-monospace, monospace;
+    letter-spacing: .08em;
+  }
+  .hash-file-active .secondary-btn {
+    min-width: 82px;
+    cursor: pointer;
+  }
+  .hash-file-active.ready .secondary-btn {
+    border-color: color-mix(in oklab, var(--safe) 45%, var(--border));
+  }
+  @media (max-width: 600px) {
+    .hash-file-active {
+      min-height: 88px;
+      padding: .8rem;
+    }
+    .hash-file-active .secondary-btn {
+      min-width: 72px;
+    }
+  }
+
+
+  /* Asfáleia title: center-outward radiating letter glow */
+  .brand-title {
+    transition: filter .25s ease;
+    cursor: default;
+  }
+
+  #title {
+    position: relative;
+  }
+
+  #title .title-letter {
+    display: inline-block;
+    --wave-delay: 0s;
+    text-shadow: none;
+    will-change: text-shadow, filter, opacity;
+  }
+
+  #title-wrap:hover #title .title-letter,
+  #title-wrap:focus-visible #title .title-letter,
+  #title-wrap.title-radiate #title .title-letter {
+    animation: title-letter-radiate 2.15s cubic-bezier(.16,.72,.28,1) var(--wave-delay) both;
+  }
+
+  @keyframes title-letter-radiate {
+    0% {
+      text-shadow: 0 0 0 rgba(255,45,75,0);
+      filter: brightness(1);
+    }
+    16% {
+      text-shadow:
+        0 0 5px rgba(255,255,255,.72),
+        0 0 11px rgba(255,55,70,.82),
+        0 0 23px rgba(255,45,75,.58),
+        0 0 42px rgba(255,45,75,.25);
+      filter: brightness(1.16);
+    }
+    34% {
+      text-shadow:
+        0 0 4px rgba(255,255,255,.48),
+        0 0 14px rgba(255,55,70,.58),
+        0 0 30px rgba(255,45,75,.36);
+      filter: brightness(1.08);
+    }
+    58% {
+      text-shadow:
+        0 0 8px rgba(255,45,75,.32),
+        0 0 24px rgba(255,45,75,.20),
+        0 0 48px rgba(255,45,75,.09);
+      filter: brightness(1.03);
+    }
+    100% {
+      text-shadow: 0 0 0 rgba(255,45,75,0);
+      filter: brightness(1);
+    }
+  }
+
+  #title-wrap:hover #title,
+  #title-wrap:focus-visible #title,
+  #title-wrap.title-radiate #title {
+    filter: none;
+  }
+
+@keyframes title-text-bloom{
+  0%,100%{text-shadow:0 0 0 transparent;}
+  22%{
+    text-shadow:
+      0 0 7px color-mix(in oklab,var(--primary) 72%,transparent),
+      0 0 20px color-mix(in oklab,var(--primary) 42%,transparent);
+  }
+  55%{
+    text-shadow:
+      0 0 9px color-mix(in oklab,var(--primary) 48%,transparent),
+      0 0 32px color-mix(in oklab,var(--primary) 26%,transparent);
+  }
+  100%{text-shadow:0 0 0 transparent;}
+}
+
+
+  /* One safety badge + one status badge, consistently aligned. */
+  .algo-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .35rem;
+  }
+  .algo-status .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+  }
+  .algo-status .chip b {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    box-sizing: border-box;
+  }
+
+
+  /* Visible Encrypt / Decrypt result panels. */
+  .cipher-result {
+    margin-top: .85rem;
+    border: 1px solid color-mix(in oklab,var(--primary) 42%,var(--border));
+    border-radius: 10px;
+    padding: .7rem;
+    background: color-mix(in oklab,var(--deep) 78%,transparent);
+  }
+  .decrypt-card .cipher-result {
+    border-color: color-mix(in oklab,var(--accent) 42%,var(--border));
+  }
+  .cipher-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .45rem;
+    color: var(--muted-foreground);
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+  }
+  .cipher-result-head .compact {
+    min-height: 30px;
+    padding: 0 .7rem;
+    font-size: .62rem;
+  }
+  .cipher-result-box {
+    display: block;
+    width: 100%;
+    min-height: 92px;
+    max-height: 190px;
+    resize: vertical;
+    overflow: auto;
+    padding: .75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in oklab,var(--deep) 86%,transparent);
+    color: var(--foreground);
+    font: 12px/1.55 "JetBrains Mono",ui-monospace,monospace;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    outline: none;
+  }
+  .cipher-result-box:focus {
+    border-color: color-mix(in oklab,var(--primary) 65%,transparent);
+    box-shadow: 0 0 0 2px color-mix(in oklab,var(--primary) 9%,transparent);
+  }
+  .decrypt-card .cipher-result-box:focus {
+    border-color: color-mix(in oklab,var(--accent) 65%,transparent);
+  }
+
+
+  .cipher-result {
+    display: block;
+    margin-top: .9rem;
+    border: 1px solid color-mix(in oklab,var(--primary) 42%,var(--border));
+    border-radius: 10px;
+    padding: .75rem;
+    background: color-mix(in oklab,var(--deep) 82%,transparent);
+  }
+  .cipher-result[hidden] { display: none !important; }
+  .cipher-result-box::placeholder {
+    color: color-mix(in oklab,var(--muted-foreground) 70%,transparent);
+  }
+
+
+  /* Amrita artwork blended into Asfáleia's dark red cyber theme. */
+  .amrita-blended-logo {
+    position: absolute;
+    top: 18px;
+    right: 24px;
+    display: block;
+    width: min(335px, 31vw);
+    height: auto;
+    max-height: 82px;
+    object-fit: contain;
+    object-position: center;
+    background: transparent !important;
+    border: 0 !important;
+    filter:
+      brightness(1.08)
+      contrast(1.08)
+      drop-shadow(0 0 5px rgba(255, 45, 75, .42))
+      drop-shadow(0 0 15px rgba(255, 45, 75, .18));
+    mix-blend-mode: screen;
+    z-index: 3;
+  }
+
+  @media (max-width: 760px) {
+    .amrita-blended-logo {
+      top: 12px;
+      right: 14px;
+      width: min(260px, 48vw);
+      max-height: 64px;
+    }
+  }
+
+  .lede {
+    position: relative;
+    isolation: isolate;
+  }
+  .lede::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 82%;
+    height: 155%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      ellipse,
+      rgba(255, 45, 75, 0.10) 0%,
+      rgba(255, 45, 75, 0.055) 34%,
+      rgba(255, 45, 75, 0.018) 58%,
+      transparent 76%
+    );
+    filter: blur(13px);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: -1;
+    animation: ledeBloom 4.8s ease-in-out infinite;
+  }
+  @keyframes ledeBloom {
+    0%, 100% { opacity: 0.58; transform: translate(-50%, -50%) scale(0.97); }
+    50% { opacity: 0.82; transform: translate(-50%, -50%) scale(1.035); }
+  }
+
+
+  /* Tagline radiating rings */
+  .lede {
+    position: relative;
+    isolation: isolate;
+    z-index: 1;
+  }
+
+  .lede::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    left: 48%;
+    top: 58%;
+    width: 120%;
+    height: 190%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background:
+      repeating-radial-gradient(
+        ellipse at center,
+        transparent 0 18px,
+        rgba(75, 190, 255, .34) 19px 20px,
+        transparent 21px 34px
+      );
+    opacity: .9;
+    filter: blur(.25px);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 25%, black 72%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 25%, black 72%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .lede::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 48%;
+    top: 58%;
+    width: 108%;
+    height: 145%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at center,
+        rgba(75, 190, 255, .34) 0%,
+        rgba(75, 190, 255, .16) 24%,
+        rgba(75, 190, 255, .06) 48%,
+        transparent 70%);
+    filter: blur(8px);
+    opacity: .86;
+    pointer-events: none;
+    animation: taglineRingsBreath 5.5s ease-in-out infinite;
+  }
+
+  @keyframes taglineRingsBreath {
+    0%, 100% {
+      opacity: .52;
+      transform: translate(-50%, -50%) scale(.97);
+    }
+    50% {
+      opacity: .82;
+      transform: translate(-50%, -50%) scale(1.025);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .lede::before {
+      width: 145%;
+      height: 170%;
+      left: 50%;
+    }
+    .lede::after {
+      width: 130%;
+      height: 140%;
+      left: 50%;
+    }
+  }
+
+</style>
+</head>
+<body class="view-hash">
+
+<main class="app-shell">
+  <header class="hero">
+<img class="amrita-blended-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYsAAABdCAYAAABU8EoNAABaCklEQVR4nO2dd5xU1fn/P+fce6fP7Mzu7GyvLOwuHZYmZelNxAJWRI0V8zUmYuIvRtSokWg0CZpY0RgVbFGKFbChICqw9LK07b2X6XPL+f1xd2crHft9v15rwswt55Y5zznPeZ7PQxhj0NDQ0NDQOBH0h26AhoaGhsaPH/6HbsAPCmNgkgymsLZ/arMsDY1fIoQQEEIASkB47oduzo+SX6axYAyKKENscj9c+/63S3zF1WAh6YdulYaGxg8IZzHCOiAVzunDszmT/hDhKEDID92sHw3klzialj1+Z9ETq+uKn3oXofpW4Bd4DzQ0NHqBEpgzE5H5l+sRc8FoQoRf5ni6N35xxkIJSShatoodfXAFlJCkGQoNDY0uEEogRFqRs/Yh2EdlEsJpS7vAL3CB219Sw4r/vVZ1O2mGQkNDoxtMYQg1uHHgN/+C5PZN+KHb82PhF2cs6tZtg9js0RazNTQ0jg9j8BfVwL2/eNMP3ZQfC784YyE2egBFMxQaGhonRhElSC3eH7oZPxp+ccaCMabNKjQ0NDROk1+csdDQ0NDQOH00Y6GhoaGhcVI0Y6GhoaGhcVI0Y6GhoaGhcVI0Y6GhoaGhcVI0Y6GhoaGhcVI0Y6GhoaGhcVI0Y/FjQhO47Il2TzQ0fhRokoo/NJSAM+hgHpiMmEvGofw/GxAsr1dFDn8MmeaUQB8fCVP/BDRvPAgmfn9S7oSjsI7MgL+gClKDF0xRzvEJCMyDkhCsboZU23pmx6AEhONA+K7jrvbaCO3nUZWuOywfUxS1lookg0lneV0EIAIPynMARwFFgRIQwWT1uITnQHX8D1KnQRElMFE6pWu0juoD2RuE70D599AyjdNFMxbfN0QtrsKZddAnRMGYHIO4ayYjdsboWdSk35C4cNqKyrc3LqxftxO+omqEKhuhhNp++D+A7SCUIvqCUUi66XzkzVoCsf4MO9UzObfAIWHhVEhuHwoeegPMHzqnx6d6HvHXTIXY6Ebxo++c0f2leh5pf7gMxoTo8GcEALUbwUdbwp/xFhOoTqf+gykINbXCl1+B1n2F8Owuhq+wClKTt+05n1pDCEdBzXpYB6UhcupgWAekwZDiRKjejQM3LEOotkVto47HsI8ehBBhOckRzz2+smrsu/wxMOnEz47qeCTfNAeMMOTf9qxWX+ZHiGYsvkeIwIHqBcRcOR4pN10AU0rMEsFu/Suh6qiUMQaDK/Ka9NvmX5Nyy4UQG92rWg4UzitatgqtXx2CEuwYLX4/DSagOh5Jt8yGtU9StP287Lr6D7eFKwt+t+dWR8tRk4eA0+m85S9+bPYXVp9TpWBdYiQSr5y6kolyTumT72Ur/tBpGwxCOTgmDoRrck5XhxkDGGs38KzjuARtMw0CTBoJpiiQvP5k77GKksN/fhlNn+8DC0onn0URgHOYMPClxXBNziG80RAu1OM+WMwUWe7YlqPgdAIcgzLI91nMhzEG995CFp5hnQA+wozoGSM3QZGjixKjsv2FNd9DCzVOB81YfI/EXDYeGUsWwJqZQggAyR9Ay8FC5i+qgdjigRwMgTPooLNHwJwZD3NqPImdPgoxU0eicdsBdvA3T8O9t/h7c08RniJq7gjYB/YlhKOIv24qGj/fDdkb/O7PTSksOWmw9kshIATOC3JY+TPrwET55DufCpQgdfE86KMd1yj+UJYtp29+y5Z8tYM/DZiswH2wCK7JOd0+l9G8/TCTvQHIwRCUdpcQAXTREYgYmkE4vQ6EUghWc6l9WD8ycvVDKH/zM3b0Ty8jWNl4wvMSSpF86xzEzTqPEK6re0lq8UJu9oX/rfiCKH5yLSJezABv1J/ahZ3IqJyiwQ41tNxS9sI6KIGTzwjTHloAQ4xjIlMY4q6ezAoffvMHmUlrHB/NWHzHEIGDPsYBQ3oMBj75m3mKJGU37cxnpS9+hLr3toL5JOjiHeCtJnAGPZiiQJEkyC1+KFRhURMHIeGqabD2T5k19M171u+46AHIrX6E6prP3td9EnibCem/nQ/SNjJ0TR2RbR3dN7/58/3f6XkBgBp1SLtzPtpnXX3+cOXKuve3LQwU1p79wQlgSHLCNXWE6ufXC4ciJw1CyzeHgNO9pYqCwNGeo2DZH0ze/5t/w3u4vKdxJwR8tIX1feAaxF+SO0KIsOwAAMrzSLxiKjHEOdmehX+D2OZG6g1q1CFqyjB0NxRMURBsau0yA2WygtrV32Br1d0s9vIJqpimKEEJiBCLG8EUBkUUIQXVmZUQaUHWw9fn6iJsm7sEGCgM3qIqdmTpSigBESCAYDKCUAoicNClRarrI3odlEAIlSs+g29/xYkHN5TAmBGLlCtnZFOBBwOQ9tv588r/s351qLrlx7FupwFAMxbfGYTnYOoXh8y/3QRrZgrkYBDlazau9pfXwr27CPELp4IzGVD58meIvXEyzJlJ4AUd/BX1EGIiEKprAWfQQ3b7kf+nF0EpXZ/6+0swYs0DIJRD/ebdOHrfKxDr3N+Ja4pwFKb+ibANSje3jzJ5k+FQ2v9djD1fH1Y7i+8QQ1I0okYPXBT+t9N+TfyCyQuLHnn7HFwvgfPCUTAmRhMQAiJwiLtqMoofXwUmy6c1omUMEH2Bnl8oLFoJSVCCYq8dnljRjEO/ex51G7bnDX5m8Sydw7YBAKjAI2rcINL3sV+xgzf+GzjOtRKegyE+qtcGhVrcPT+WJLRuOQz3tmOdPlS3Z+2usrb/0cdHQr7v6pkA29xlUR4MUqMbdWu/hewNtH2lfk/a3GvhzZm6uH2yzp5wFDHzx4HqhUMgBASAYDGuibt6MkqffF9bu/gRoYXOnmsIQPUCoi8ejeFv3w/nxKHmQF0DKj/aguZvDsJ+3gCk/PYiGJNcMGbGAQqDZ3cxqt/4EqXPfoBgTRMavtiD5m8OQKp3w5KZhPS7L0fk+cNQ8vQHKHxqNRQmIXHBdDJ81QOwjs4A1Z17m08N6sieNxvD/gzCc7CPylptSI855+frDOEobDkZEGzm5eH26ATEXDgOnMVwdgenBILTgvTfzvNSnaCej1JY0xNJxITsHiP17wqmKJA9ATR8uANFz767vvMaBacXkDhvsjnivEwcr6QnoQSgPb9jjEHsxViAqTMMJSB2/AVFKKG2aCVRVv/aIrTAYOq13Yx1RHGJctu+EtoNY+djn3RWQAk4mxFJ184EETruO+E4JFw5VX2vv8c1Fo0ToxmLcwkhoAYdXJePxeDnFs8yJseQ+s17vPtufgJysw8J18+E2OyGe28h9t+yDCX/XAvFG0TtG1sgVrYg9Y55CJbUofrZT1H7ylco+NOrKHtpHdz7imAbloE+f14ACAQ7L/0LWvcVMPuIfmTk2ocX2icNRHvHd66uI2JsFlyTc1K6f6WPts9PuX2uGqL5HUH1AqLnjOxxTbb+qST2mkln1YEQjoNr3liYEmMsnTtiQikSrpp6zgyvOmg/+QxI9oVQ/Ld34C2tLg4HDhACKvA+1/mjjmssTnzi027uDwLlOcRdPQmWPomEdDJ8hKOIGJJBouaO+EHCfTV6RzMW5wpKQI06JP92LgY9dUc0bzZtqHjzM5Z/x3NIvG02IsZkouK1T1H65FoU/Gkl/AcqETxaCyYrIJRAnxENPsIMjtOBhSSwkATZG0Ttq5tRcO9KlK/8BDWfbIXr4nFIWDQLu6/7G+o37WJChOW1IS/8fr3r8rHq6OwcjMSIwCHuiongzMbSHpepE5B4xfQRxoxYnEqUy5mgS41C9OScxd0/5ww69LnzinwhJuKMr5PqeCRcOaXHDIJQAsfobPAR5jNrdHcYMynBU4iuYgwsJKNu/bYU1imCiVAK26D0XmcPPxf4SCuSrpsZXhPrDCEEff+4AILz+w/31eidn++b+H1CCUxZ8cj8+43IevAGIpiN9ZXvbmYlz3+A9IeuhmPcQDR+ewC+QxXw7igBC3bz5VIK3mAAFQQIVrMaVtkZBvj3l6Nm+eeo+ywPXKQRSbdfgPw/vADPkVJmiHPOHvTv32Wn338VdHH2szYYhlQnoqePWN/bjxgAOKN+R8I1U9XF4e+A2Pm5ECLMT/T4ghAYou39o2fn9NrBnAzCUVhGpiPyvIGkx4idEJgzEogpM+HcddCnOMJnTIFnfynQOVyWEugTo362XhjCUViH9YGtf9pxw3ktfROJLaev5or6kaAZi3MA1QvIXHoDUm6YQwjHoeVAETt814swZceDM+ixZ8GjqPznR7AOToVpQGKP/YVoK2xD+qB61SZQq67jx0EICE9BdTxc88dB9gURqGpA4+YDYASQAkHsuPRBBGobn+ctpkMZiy8n6XdeCiqcRSdOCVLvvBQGV+Ts421CeA4JV0/dQQ26c/5D5qwGuKYOBxV6dwdRvQ4pv7sERM+fthQIZzYg+9Fbjn9snkfijTPAGc+hS+9UYIDsD/Q0Lhz5qXiUThvOYkDGAwtO6D7l9Dok3Tjr7NepNM4JmrE4B6gZ2QZQngMTRRy+/yWEappR//ZWFPzlNUh1HighCdUvfwHbiAzok50wZscDgLrAd/tclD+/DuXLNyB69khETO4PquNhTHchYtIAuK4Yj9p3vobiC8G3qxSC2YTGT3dBLG1EsLgeJcs/uIWJIqjAg4swnvnImBKY+sUj/sLxS6nAgUkyGvPymSJKXWLrCSUwJcWOiL91xjlfXNfHRsLcN3HZ8YwQ4SgiMtNIzJUTQPjTODclsOZkwJaV0mMdpjOuGaMXGVJdp3xYQgCuPTP7bOj+zBSGQFHdT2b94bQgBJEzhsLev4/6kBlD7dY9TAmJPbZzThqWbZ/Q/wdopEZ3NGNxDqACB2OKC0ySUfXeFta4fnc4QoQQAsfUQSA8BWcyQGr2wTamL2KvzAUx8HBeOBLNmw/Cu78MzBuE4pcw5NnF+ZZh6TAPToUvvxzUKECsawHVC5DrveDNBrR+fRRKIAQlKKL8PxvgOVbBQAgMCdFn5KIBVD+56+LzwEeY7wUhEN2+mUcfWIG6jTtY93BVQghSb5gLXUzEubiFYVxXjIfOYb0TAJgkw1NUUds9m5nwHJKvmw3eajzl41K9gNgrJoCzqOswocaWS8RWb1b3BDPBZlruyB14WusxvOEUE92OByHQR9u7nJMparIfzrUe1o8AahAQd2kuqEEHpjB4y2ryDiz4BzyFlT1MI282Hkq8djqo4RwYZI2zQjMW5wB9ZiwMrqhsOSg6y19ar4YeggCMwbuvDHIgiJjLxoOPtoDoOJizk+ErqIJj5hDEXT4RzV/sB5NkOG/Ihc5lgzHR1T/h2mkw9I2Bc95ouHcWIP7mGeAijHAtGI+yJz+EWNOijjoJgVjXimP/fBNMUWDOSsw/o5lFm7RH2u3zllEdD6Yo8B6rWN/y7SGU/We9GjPfDVNKDLGN7NtDRO+MIKoRSL157noiqOf31zU+f+T+l6OZ2DX3gVACx6gsYsqOP+VzGzJjkXjZ5FxCCJjCUPnhltU1n23P724EqU5AVO6Q04guOwcBBRxFxIh+4QREMAYmyqb6T3Z+v/Iu3xOGdBeip+TMI1QVPaz5aGtOqK4Fdeu293jPCEcRlTtkqS7a9gO1VqMdzVicA6ImDgHV8YeC9c15zV8fAjgCQx8XCKVgkoyWLw9AFkMwZSeBMxvhLawAtQiIvmAUWvKOgMkymKyg5pnPULL8AzBZgWVoGijHQ+ewwTI0Dc1fHUDCbbNR/+42gCiq/4MSWIakArKC1i1HEKxpXGdKiOkvxNtOey2BChwS/+98GJz2OwmlUAIhFD27BlKzFw0bdsFXXV/bXROK6gSkLZ4PznbqI/zjQSiFY+og6KMiZhNKoYQkHHv8zVtq136L5j1HWffZBdUJyHp80Smdm/AUqb++CLzFtBmMQfJ4swofehOl/34PkjeQ0337yPEDVwox31PnRAn0yZGInp6T0r7orsgKaj7f7m3efPDnZyx4isxHboRgM68BY5D8weTSZ96D7A+i/NUNCDW57+m+iy7Sdm+fhxdqC90/MJqxOFsIEDlmAACg8p0vUmSvulDpOK8/Yn81GYZkJxwTB4OzGaGLskJye2HplwT72AGQvUHYhveFLsauht7aBJgy4iEHQ8mh6mYY+8SiectBMEWBZWg6at/egojcbFhH9oEhzYWE38yCPkXN4g3WNMF9uGwW5agqA3Gai9yczYSEq6aGfedNu46w+tVb1cVXtx+H//SfaNkXcHbfzz60H3HOGnGWN1HNf3BOGx6Oqw/WNuXV/W8LFL+IY0tfh+T1Z/U495C+JGrq0JMO7nXxkXBOHALCc1AkGZVrN+eHKhrh2VWIlv0Fed2310dFXBO3YPJZX9OpINgtyP7nrRAsplIQdTbqPlTC8n/9zLnTwfqxQAmsg1MRObr/IsJzUEQZlau+KPEfqgQUBv/hKpStWL+0u2uQ8jwSLp4UbR6UdMYuVo2zRzMWZwlnNcAY7wSTFGfV/75UM2VFGdVvbkL9+9sQe+1kyMEQvPtLYcvJgN7lACOAd38xih94C4cXv4D+z/8WGY9dB8fUofCWVaFxe35J/m1Po+i+1+G6aCwipw+Fe2cBkn49B61bDoOPsMB58QjUvLoJjR/uAlMYWFBCw8ZdAAMiJw86rWQuInCwjsmAbUAaIZRACYmoeuMLyL4OwcDGT3bDfai4rvu+VC8gYcEUcKaz89sTniJ6jpqExhiD+0BRjtjkARhD8zf58BVV5fc2s4m9PPek5469PBfGpBgCAEyUULniMzBJhuwLofbDrT0UXokgIPHKKaCWs1yLOBGUQHBZ0e8fN8E1ZQQBIWCKAk9xZe3uax9FqLb5uzv3DwShFLFXTAxn5outnlvKln8UVjFWRAk1b32FYH3LHV13BKiOr4+dNwH4njLsNXqiGYuzhAg8qI5HqLl1RbC0Ue2kKQETZVCTHvXr8kApB9uYfqh+azP0ydEIlTei4t8bIDV7EapsRMPGXYgYk4WYqyYgYlg/FC59A2K9G2JNKwrufgWeXcVwTBmE2g+/hWPqYMjNfrh3FILoODBZDo+2mnccBgMgOGw9czVOAG83I/Pea8MhpYG6plV1G/K6uEBktx/V734NJdhVQZRQCvvIrEXG/glnfg959f5Y+yQTQimUoIjaj/OgBFX/tdToRdHza6EEuqrdEkoQPSUn1za6b+8HpgS6eAfS75i/nOp4MElG047DrOWbQ+HiQ83f5kP2BZ3dj6uPjVxkyU46u8RDAnBmPXibEXyECbzdDEN6NBzThiD1j5dixPt/QdIVUwgROIhuX3LFOxvZjosfiPYdLP/ZuZ8IpdAnRSLpupmLCa8+i5Z9Bc9795d2RNopDN6jFWjYsmdZj/15DonXTs/nI83fWTKoxonRjMVZwkQZciCEUEPrLCbJsAxPh/W8vjCmx4DJCuznZcOQEg33jkI4LxoFscmNmle/aBNiI2CSjPJn1qFh/U4Y7ZGoffMrNH/d1pkxBtkfQvmT78OY6IJ1YBpadxfAPCgJxrQ4gALGPnGwjc+CsX88vEcrAKYgWNN46jUnKEHkpEGwDUhXR96ygsIn35kXqugqkc1kBZUrPoO/sqGH7KsQYVned+l1ILrTz30A1NlJ0q1zwkl+YrP7n3XvfdvRiTCG2je2oGn3EdYjesli2pyx5GpQY89oGcJRuC4aA32kbRGhFJLXn3PkL69C8YvhBXPP3mJ4Sip7zJgEq2m5Y/qQ0zK6vZFy/2XI+XgpRm1+HON2Pp0/fuuz80auejA66/7riLV/GgnUNObVf7Gb7b7hbyX7b3wS3oNlPz/3EwCi45C46HzoHbYnCCWQvP6cwsff7iF3r/iCOPbom5B8gW7h2hSmpJj+CTdMP26ejMZ3i2YszhLZ7UfZ6x9DrG0FE2V4D5RBqmyBsX88km+fCzCGxs/3grMYYIyPQv3abVBCEqhBByHGCvsMdT2jbs03kP1BNH6+G7pEB+xTB4KPNIHqeLWjfvETcCYjCCgaPtkNfZwdSb+7CLr0KASL6uA/XAW52oNgY8sdRY+9DSadmlon1QuIvXQCOKMOYECgumFV3dqtIIKaO9L5T/EEUfrquugexxB4RI8ZEm0dng5CTv+V0sc6EDmifz4AgDFUv/f14lBNV3lu2RtA5YrPoEhdO1LCc4gY1GehdUha1wVQorYr4brpaj4GY2jdV5jnySvsdtwgiv61ukeNBiLwSLpmpjpTPBN7wZhJ9gdR/fLnMLqi8iOy04k5Ja6/LtK6hrcY6wlHkb/kRbZ12h9zdsy9H3Wrv4XiC/48JbkJAW81IW7uuI41sbz8PM+uoh7vGNXrECyoQ8NXexjr/kwIQdKC6dBFR2i12X8ANBN9tjBA57C1SVszKL4g/EU1CNY1I1jaCAUyrEPSwUeZITX5ECytR9TcHKTcMAf+xiYkXzGd+Ctqi+s27kxxTRxOMv56LUu+epaZEOIreX0DM0Y7UfyvNWjNO4rEW2fDlBkPfawDNWu/AW8wwLu/NDwS5Yx6cHrdemNa7DJ/ftUpNd86OBXRU3LmtXe0htio+RP2PH/cXDB6nLBcqhfq4xdOwZGdhWCh03ChUALzkBQYEqL6A4AsSqj94NseBXOYrKBuXR58ZTUeS3pCF8EgPsL8WsodF63cd/XfwWS15YTj4Jg2GJE52YRQCjkYQuU7myC1+LoeNyShfu02BB5qetjgctzbfh8IpbCkJhDbhGzW8sWBE7uFjtNxMUWBL78C++94Knvw8t/fYYh2PBHeheMQM2cMqt/88juXe/+hITxF1JzhsGQmk/aZmnPiMDKx8JXet4e6qE26v2uEwNwviUSMzWLBVV//7Fx1P3a0mcVZwtlNiJ07DvrkqC4RSIwp0CdEIeaSsYgYlwVTaiyq124BNQqIv2oKInMHR7umjVgGAsiylJJ8zSxCdQISr5ye7W9qWkUEHnEXjV/snDIsxTV3NFhIQrC6CbrYSESM74/YS8ZBiLJ2NIQS8PER4M2mQ8m/vuCUMquJwCH9vgUQIsxrwp9xFLzRAOE4f5y+9+QoynNIvGpaLh9jOy2fMmfQIfaScaBt2djByoZi78GyXjOXQ9VNOPLAq+YeuREch7i5E4h1VJ/wwj4XYUSfP14Vnul4CipY9Vtf9NoGxR9C8/ZDS7q77ggliJs3AeREbg+Ck+Z6NKzfheKn1i7rnqHszB1KMh+7EdTwPcuLfM8Irgj0+/OvdnR26VGeP+47xhsNJ5Bk4ZD+x8vBO86R4KPGKaPNLM4SwlFQnoPgsC3nzIZb4m+bBc5kAMBAeA4sJEL2+MEZDPBsL4BlQApck3Pmeatq6iIyUkmwqeUSU1w0oZyqGKuzmg+BYJEiitDbI55oOnSMJV8/e8TRe17J8+4rhT4tGrLbB2rRwzF9CCIm9gehFFKTB8GKxjZ5a+Hk03RCYBmYDMfwzKWE46CIEuq/2sNath856XoHFXgk3zR7hM5m2dFZx0qwmTen/+EyHPnjf0+plCYA6NOccM0YFS5yVLtpZ0qwprnXbZmkoGH9DrTuK2C2wRkkHEZJCCjPIeXWuTiw+ymwoAhLZhJsA9JSQABFklHy7HuQmny9HlcJSah+/2u4ZnaTBKcUkeMHger4418PIdBl9PDMdW23KKHsuQ9hHdaHxV84IdxuKnCIu3D8iPpPduZVv7HpZ+mCIpTCOW0YjDFRIwC13Gzpyg0sWNV80n0FhxXJ10wn6u+pA1tmKnHOGcmqXt14Tmuya5wYzVicJYovCNkXhMlqWWLsn3BLxZMfgggcqFkPXUwEeIsJnF4Px5yhoGYdglUN8JXVrOajLOvlQBAgxMcUxckYqycgYIyBEOpjCnNK/oDTFONc0rz3aB7hKKjAQwmF4P76MKRACHIggGBxPZgoAZQi9f/NByGAv6T6pB0+oQRxCydD57DeCwCS23fJsftXoHVnwUl/gETHQ3Ba85KvnkE61xsghCDm/DHekifWmv3FtSf/IRMC1+zREKzm5WplNRGlT30AFjyOW4YxyJ4Ayt/6HP0HpAG04/UlHEX0zFGLhWjbMqnJi6Rfnw+hXdqjtmlF4+d7j7twzGQZ9R9th9jquVoXGfEaCbuiCKz9kogxK4F5dhT07vYg6uLtCWGA1OTF4d8vh6VPAosYkE5AierLt5h29P/Hrxf7i2uWtW492pb9//OBmnSIv2qyOtNVGNyHS9mx+1ZCrG896b58hAn2YRnMPjKLdJmV6HWIu2QCat7eoq7zaHwvaG6os0Txi/CWVIFwtD7uknFgUBB1QQ5ib5iCjEevR/xvz4fj8hwQniLh1vMRMaE/yt/+DIH6plme0grmK69e33SwoM5TXOGRAgG0HCpkTQeP1rUWl9b5Kmvzm/cfW1qzfiuirxiHqDk54COtsF+ag6S7LkTGI9chet5o2MZngVAC57jBAICGjXtP2OkQSqBLikTKDXOzidAWxniwaHXLjg69qRP++YKoeOUTKEHR1MUgEAJTaqwlctbQU0oKpAYBUZOHqov4TEHLvgLmzz9x2KgiSihfvg7+uqYVXfIjCIEh2vFExp+vhm1MX8RdMC67PcmtYu2XCwPFJ6jdrTCItW5Uf/jNyu73jeoEpN51yVm7ipisIFjRiPy7n4fo8WW1G3PCUegjI57I+ttN4G2mnn76nzIEsE/qj8jzBka355FUrdkMsb715O9YUESorhVV725Gd/cdoQSREwbnmgacebi2xunzM3ozfzgavtgLAIi7KHcZZzWBjzABIRlNn++GN68AYkEDQuWNkJs80DltICBo/HIPQk1uyKEQxIZWiC1ec6ixdZXvcAX0JjMo5RAor0fzlnwQQqCPtaNl+2HIjR5IxU1wf3METZ/tgeCwqvWYE50w9YlfKosSmj7fCyYdv8MlAo+km88Hb9QdIkQNYzx8z3/UOhunAJMVtGzJR/3Xe709BAYpRZ/Fl0PnOrlcBm8zwTa4z0o1hFhB3fq8k4+sFQbFHUTB399aqPQyA4mfNzE78+HrwZmNh8AYgk0tlxQ/+g5627b7cWtWb4ESCCV3/ypm4oiFhuQTu5pOBSbKaPp0P478dUV+58JIhKOIGjOQZD11K6jV8LOJ9KEmPfr84QpwJn09YwzBxpZ7Sp/6AMqp1tVmDJWvfg5vYXmPKapgNW7OfuyW01Yq0DhzNDfUOaDpq32Q/cFLBJvpzsjcgYtDFU1I/XXuccXoGGPwllej8dsDoDoBUp0bjS27EX/ZpHm1H+fBVFgBhSggAg/bwHQYnI7jnlsRJbR8cxiOSYOgd0bc6z5SxuRW/wldQNSkQ/ylueFs2IZNe/M8O4tO65qZpODYX16HIyfrEl2kbU3n70xJMcR18VhW9vQHJ5TYjrtlOnRRtmsA1RVUu27rKUW4MIWh7t2tCC6+/EtTkmti5+8Eq+lQZE62mhEtyqhes2W12OA+qUuMMQWt248i1NC6ibeaUjt/x0eYX7ON7LfSe6j8rCXDmSyj/JmPEDlhEIudOabDjUcI4i+eSJo27WcVL37803dHEQLrkDRYs1IXtydalr7w4VKp0XNa6wxibSvKXtqA/n9bhK6lVznYB/fNteVkbGrddvJ1No2zR5tZnANCFc3wVdaupnoByYsuQNOX++FvagKsAhCh6/FH7HpYBiTDOXEYos4bCNfcMYhbOBkwcki8cSbs4/uD6gUIEo9QaSMaNu9Dw9EjCEheELsepNOxqjZ8jWBNE/rcdeUyAPAVVZ1woZTqebjmj4U5PYEQSiD7g6h+96uTj7x7wbOvGO6Dxat7yHAIPOLmjwdnOY7IHwGIUUDaLRetpIKaR+ItrWLubcd6SG/0CmMIltahbMX6XLn7wjMh4XwLRZJQvvLTU0tyY0CotgUN2/aldFc+pRwH55Rh50YmmwGyL4h91/wDLXuPdUky5HQ8spfemGs7r99PfnZBKEHS/82BYLc8AQCSx3d19TubT+35doLJMurX7UCovqWHwCBnNmyOu2bKd1oPXqMD7S6fA5goI1BQA0Ipos4bSOKumoiiv76N+nXb4ckr6PHn3nYU7m1H4ck7BveOAnh3FcG7uxienYVo+vogAsW1iBiUDufckUi59QKS8fvLScbCi4hr9FCij7KvbNiyD+7tx1D79leofXMLUn49F/qoiDvBgGB5/QlHWbpYB/ouWbijfZTWeriY1X2Ud0aROLI7gNKXPuohwwFCEDG0X7Zj8sBe9yOUImJ0JvQR1kWEUiiihKKn16izilMtRaowlD3zEby91EAA1BlX3ebdrHXrkVPvoBSG4ifehezrpkRLCJxTh63UxdpP7TgngwGyx49DS/6LUJP7ks7n4a2mzf3/cSv0scefTf7YIRyFeVga4i4Yn0J5DkpIQu1nO1Z6D1Wc/nvGAH9RDcre+KSHwCDhOSReMWWWId11WlpoGmeGdofPAUyU4SuqghwIgfA80hdfVkcY4NlfCmLSgY+2gY+2gbObYR3WBxHnZcM2oi9sORmwjeyLiLH9oYtzgI+yQJ8YBdeUkYujRg4i5uR4QngKwlMoigKp1fPP5p2HF+rsNhCeQ/O3h2AZmIKEK6csIpRCdPtmeo9VqgmCvUB4DlFTh4bDGJWQiMK/vwOp0XuGF85Qt2Yrmnf1lOHgzYZD/f58LTirsecomVI4pwwFETgfoCrMNm7Yc9qnF+tbUb1mc6+1NiSPf2bhY/9T12FOo3/yHSxHy4HCHkq0usiIa2Lmj+8pk03QuyQIg+lE60ZMVtC86QAOPfTyasnrN4UPx3GIGNiH9PvHjeAiTD9JWW4i8Ei6bgZ4o74UhCDU1Prw0QdXgJ3qWkU3lJCIosdXIVDb+HAXCRBCINgsG1Jumwui/3nnqvwY0IzFOUCRJRx76DXsv+85Jnn9yaaUWNfgV/6A5i0HUbvuG0RkpcIxpO8OLtIEa3riCHtWGokclk0ih/cnjoF9iSU5zmzJSEDEwD6IHjN4pejz39K4/whrPlLIanfsY3V5+5i3vIpRnW5z5NCs9fZBfVH23/UQG90Y9t8/LhFsluXBuqZ/7rr2r+tLn37/uH5/zqxXNZj0AsAYPEfKWfMX+9XQ2zNE9gZQ8swHPSNWOA6WPokp9nHZXSN8CAEVOMQvnJpPeE51QR0pzwmW15/2uZkoo/KtLyB5fDO7fK4weI+UrXfvKjzersdF8QVR/2HPIjycXkD8ZRPVsrWdICDQd19TYgxMUaLlJt8JDZUSCKH61Y2o/TzPy6SOAk9ULyDhookk4aa2srU/IYNBKAVn1CH+8kmLCEfVzPtP8pYEewoWnzoKg9zkRdWar5b0kHuhBLEXjV+vi47QBAa/YzRjcZYQnkKIi4AiSah6+mPsvu7RklCz+5KIAelkwLO3o/nzA9g690+oeH9zjlTnhreqNs9X2/C8IopgsoKmQ4WstajcG6hvRv3Xe1Hzed7Chs17sn2HK+DeXQj/kSr4jlah6dt8VH24ZXXBC2tnbbvgHij+EIauvBu6SNtfWw8Usrz5Dy5uWL8L0FEICRE9p+WEIPH/5sA+UK17rEgyCp58G6FTiHc/EUxW0PDZbtR8lse6u784k740494FIIYOgUHCc3BdPQHmpNj+beJ+WUVPrzljyYvAsRoUPr1qfecRpxIMoeTldZCbe0/CO9n1VK/5Ct7iStY9LNicFrfQOii160xJHd32OEbj7vznT8XlIrX6ceDmf6F+yx6mSsaon1O9gH73LMx1TBvyk3KxUIse2ct/A73TvhyEQGzxXFL24rqzljRRQhKKHnsb3pKqriV+CYEpMWZ2yh8uUgdBGt8ZP5238McIIYi+bByGr/4zUu6eD+u4fqj/MA958/682ldaXeuaOoIMX/sABJMZ5U9/iOq3NqPijc9R9NTqW7YveJB9O+ePrOy/61D7wbdo+HIvAuX1CJTV9frnOViKurVbUfvGZljSEzD8jXu91n7JpHn3Ebbnusfg2VsE54UjkHL3fEzY+uzSqBnDujTVkBaN5OtmguoEKMEQCp9by2pe23TKgoMnQmxoxd4r/4aKtzcyydcRiUU4Do4R2SThhunhyDDebkLqDReAELVuRvHy9/IbP959xudWQhKqXv0Cvorade3nbT1QyGrf+uqMj+k/Vo3dCx9Fy76CLhX6hAjLa6l3zuvSeRMdD6MrqmNnxuArq6k9/PsXT+1kjEFscGP35Y+g7K1PWbCx5WowpmaGR1g2D1l+5zLbqIyfxqiZEDjG9UfcrPMIAIitnqwDdz+3umXrkbM/tsIQKKvHzsv/gsZv9zO5m1R+yrVzou3jss/+PBrHRQudPUu4CAOsaYnzKhs+X+2cPhzeA2Vo/fYots1ZEj3kpbtYxOA+ZNSHS58//NeVt9S8vgmhxmak/O4iNRlN4NXKcMfpCJgkg4kS/CW1qHr9C0i1biQvvhBpN1+4kDMZXqt87yuWf/szEOvc0MU5QEw6wK+At5nupTphSedjJd12AXibeWnLwSJ25OFX0bhutxrvfi4iDhUGxR/CwUX/QtFjb7P4ayfDNXsM9E77PEJpfdKvZqH69U1QQhJMmfEwJrmWu4+VsSN/WYH697aH61acEYwhWNmI2o+3z0r51fmq5Purn/SQvj6tQ8oKPLuLsX3WEjimDmZJt8yGrV/qUk4nbI4c1X+ZeVjaYs+OQkBh4O0mMMYgtnhyJG/gjur13ywsWbYG/qPVp35CRTUY+bc+jYKkN1a6Lj5vZey8CbAkxy2hOmHzwGd/t3j3dY/Cu7u0YxdRhuzxI9Tk7uqCk+UU2X92Wc1MkiG2ehZzOt1mENIxPVOYU3L7juvmpHoeSbeeD9kfvLoh7+DKo/e+CvfOgnMnua4w+PaXYeclD8EyIp0l3jADUSMH5gs282LGmCnppllo3nzwjCL7NE4O6S4D/HPnyJ9fZQWPvXXGi22dITzFsDX3wzVtBJF8gQn1X+/ZVPbcR2jeuB+KJEMf70DcgsmImjIUSigExSeiZs0WNG7aB8UXgj7FCevQdBiSXdBF28AZ9JD8QYTKG+CvqIN7RwHEmhbw0VY4pw5DzEXjILV6AJGh7vMdqFm1BbInCCrwsE8ZiLTF8xA5or+ZM+h8R//+Jit88I3wD8eYnQBCCUKVTZA9wbNapzghlIDqeFCBBx9jA28xAiDwHSqHEhQhRNugi3UgVNEIqdWnJg+e5TtIOApDmgtjtzy5iMlK8reTf7/Ed7jy7K+FqLMjqhfARRggRNlAKEGgrF7VmWIMnFkPY994MFlGqLoJslu9t2esiEpVnSui48FZDRCcNhBKITZ6ECzrWNchAgch3t7T9cIYpBYfpFr3mV+2jocu0YHOUi7tx1YCIsTK5l6vjxgEGNNjVANe1gDFH/rOlGEJT9XCYwIPId4OzqiHEpLgP1J5zowTZ9Jj2JtL4Joz+icwrfvu0YzFmUIIjFnxyN32DOGMatYtk2WIrd6ZVWu/Wl+9ajN8R6oQrGxQJR0SojDig7949VH2ib6y6rzy1z9F88b9kFr9UOS2ziUkg+g5tYPSCRCirIiaNhzxV02uM0Q7+jfvO1a3a95DkFsDYGAwpcfBlBmPuKsmI3bGqBTeYixtXwz1FFSwr0f+pock988VIvDo97frEWpxo+Rvq09ZyFBD43hoxqIrmhvqTCHqYi2TlWTGWCkhBITjoHPYNqRcfz5JumYG3EfK2NZxd0Jq9cF3uAI7LvyzOetfi/Kc5w0m2Q/cCOVeEWK9O0/yB3IUfwgsKIIYBXBGPXiraRlvM99JeR5MllH10RZ25K6XINarI0ZLThpGvbt0qd5pv7f7AihTGAgldQA5e42KH4L26J9THcgQAIqCkifXItSmO/ST5XSv/afIqV4jIVCL2h/v+7b//Jzv1Y8IzVicKW3+0313/Lsk+5GblxiiHX/tHOJICIHo9XZZDPXml2HnBQ8gYlQ/Fj17JCInDYFjWD9i7EUWRHR7k5u2HmQNn+1G7YZt8O4u7ki2owSKKEFs8SzRR9vv7b5vqKnl6v23PxUtuX+aswrLsFT4DldA8Z7a7ICzGMFZDQiU1v+0Ow5KYB6QDN+hiu/OTfgjgOp46JKjEDhWfcI1Mz7SDAICsaF3lxo16yHYzAhWNf20n/tPBM1YnCW+shrkXf7g0qTrZy6NnTN2kWAzL6c6Qc1SzkzNTrhtdn7VS58hWNMEyAwsJKHl60No3XoEBdwb4BwmlvTr85F42VQYEpzEW1DBSl78ADVvb4Hc4lfdU7ISNhREx0OfGIXEa6fDnBZPCKGqdHdIhOwNXFL8nw9W13+2A4o71OWHOPh//w/mfsk4eu/LaFi3s4cvmRp1SP7thdC5InDs3hVwzT8Pfe+7Fvuu/weav8kHCGDKSkDK4otgH90fkBk4i8Er+wLmoqfWoOblL5B42/lIvfVC7Lnhcbi3Hutyjqjzc5D990U49tfXYR+djagpQ7D/tn+jdcvhLh0jZzag3wPXofrdr1D50qddroEz65H4+wsh1rag6oVPwWQFVC8g/qbp0Mc4UHDPCpzIrUo4CtfV45H98M2ri597d17Zvz6A7Al024ggcvpgpP+/K7Dnykegi7VjyMo/om5DHo4tWQHCUQz54F7Y+qZuknyBXCUQAihBy/bDKPn3u/AfroI+LRrDX18ChSooevwd1K7+Boo/FD4+Z9Yj/cGrYEiIxoHr/hle4Nc5bRjwr//Dgd8+De++0i7Nsg5PR/9nfwMi8BAb3RDsVsjBAGrXfovKVz+DWNsKfV8nhr56N6hBD1kUu9Qwb9l1DMf+8F+4LhuHlNsvUgfkktxxvxhDxcufwJAcDeeMnPCz4/Q6gBC0h3oTQqBIMo79eQUSfzUdxmQXdl/xCEJVzeHsbGoQkPHItYieMAw7LnkQgbKuORbWkX2Qdsc87LthGeRW/3GfV8rvLoa/qApVK7/osQ5BDTqk3jUPgYJaVL22MVwhUeO7QzMWZwMBnLNGoPTxtahevQUVr332vGPcgOez7v0VIRyFLIo5fe9aEJ145bS65rzDqF77FVq/OQzZG4QSksCCIpTqFhQ//DYqntsAy6Bk5t5dBLHRAybJIISA8ByIXg/OZoB9bDZiL8uFfVg/8BGmRY37DjHHgH5EESXngTueriN6Hu69RfAfq0bUnOHw7C4O++6LHn0HI9Y+tDrrrzfO2/r1IYiNno7roAQ6ZwQSr5+JvDlqEFXM3POgc1gXMqasBABdlA1D/nsXmrcfwv7r/gEWksBZjGbCUXiPlAMAxOpmmJJiSdxFE5hnR1EXY9FnyQIYY6JyA7UNm0qfex8p188mQ1/8Q+03E38fHapoDG9nzIqHY1TWYs6kX1bz9pYunYl5YApSrznfu/2i+8ztnZw+OQp97rh0PW80rCx77sOVodKG48qdMIWhfu12+G++aF7GnVfOat1+dH3T5/u6tJMzG5By64UoX/kxpBYfXLNHw9onmVRWfcaYooDwHATOAMFseuLwXS/muvcWgbMZkXDDDIx8b+mmY/94I7fqlY3YdfUjGP72fRj4xG/m7eOxuu7Nr6EERRCBQ9o9lyEqdwh2X/lIF3Xg6IvHIGJI3xEpt1+cl3/b0106SEIobBkpub6a2k37b38ejClwTB2CzPuvXeSaNfL5HRc/ANYswpySsERq8Sw9tPg5KD712TMGhOqawUQJvNmIiMw0UrlmEyt77sOwoWYKg7+oGpzFiIb38sAU9dwjVj+4jI8w35n/wEusZfNBtCeZ+IuqIda6EX9hLrGPzWZ1q78Fa7PshOcRP3/iarnFP6+L8SYA0QvIXHoDbAPSZzkmDVpf/962Xn5XBJxFj+RfzVodavHMq1uXB7G6a012Y3oMUm+au6zlYOHiqje/BLQSq985mrE4UwjAO81gfhGuK8bCkORE6d/WIip3CBRRAiU8RK9vsb+mYaUiy4iaPGS9c9rwUhaSJnjyS7NbDhZCrGqG7AmqPnamACDQzXAADOCNeghRVhjSYmBKi4U5I2GHt7Imx+CK9BKj8Jro890ieQNoLSplltiYXGIUULPqK2T8+Rp4i8rB2cyqfHPbwNl3uAIte47Nc04cao5fNMNb8uia8MiT6gUk33Eh6tZtQ7CkAYSnag1kQnzto0XnvDEwpcQu3nP948t8vWj8EJ6D0hoEIQScIPTIOuYMeoCSOjkYQqCgBo3bDzLH8Mxo25D0uvrKJrRXFkz/4+WgBt3qiKF98yPOy1zfuGF32/EpHGP7w1NYYfYfVcUSCU/hmjsGgs2ymDPqDyVeP3Nl0V//d8LiSYpfROVbGzHgsVs3pC6ej5ZtRyF3CgJwTB0IzmxA/eptAFNFEQklqmxI+zWHZDBRzvEdrYT3cDkIJTh6rBLmfgm5mUuuXewvqlnW9PEeHHnwVQx+/s7SAY/cunRXacOSlq1HET13JGIvGo9dlz+MYEm9aqgIgRBlQZ+7LvdyRt0O56Qh0MU40FtWuyJK8BVWQQmKCFY1IX7h5OejzhtE7KOzmWd/CQBA9ofQuvMY5Jaus6b28rCEEISqm9Gad7RHspxY70bn2h9KSMqFwky+wip0zpegBgFMZiCUqLU+urlgqUG/WmryzkO3miO2ERkw90lYzpsNG/r8/jI0bdwH2d11dkEogX3CAOgc1vm6SBsSrpvGSv6+JmzUicDBOXsEBIf1zqjRA+81pLu8gaPVWk3u7xgtKe8sYGCw52Sifu02lD/1ERR/CMVPrEH5m58yscl9NScIO2QxhEBNPTzlVbOCLS23iEF/tnPyMBJz8Thv5l9uIP3/eSsZ+PTtZOAzvyMDn/0dGfLC70ni7bOR+dhNKRn3LiRRM4Zv4uPtaC4oyjElxqwPNreaAYZAXWOOc/gAsyEiYnnB06s3Va/4AnKdF6XPvI+aFZugj7F36dBlbxDFz74HJivJfX+/YJbgtLYptKrupbi549Tp/HFE9wilIDyXn/bHS2FIcoIz64+fWUwICCVq/kj7X3tfwlR585o1W0B4vj5yymBQgQOhFJYhaXAM6+ctXbG+hPJcfvY/blVDQwkBNegQmTsIJcs/CI+4OZMB0bNGouCZd/JlfzAr7pLxqjLsCeQxmCSj6vWNCDa1/jPqvIHZjkkDw/eBmvXIuHsBaj/YCtkbOO4xehxTYZCafTj28Ouget36xIXTwQDUrfkGR5euyOMtxr9mLr0B5qxE9L13IQqXrYL/aFVYhpxwFM45I8FCsrnh2wPMEOs0x107+eQyH4xB8qkdLRX4jsRyoj6Djnvfy3F6bHPKl9vLsbo96y55Q520nDiK+CsnoeLtz2/xllUza3bKQsvg1B7tIzyH6Dkj0bDjAGOMIe6SCeBsHTIrnNWImHnjULdlF+P0Ol/c1ZN6hvlqnHM0Y3GmMECu9WLfr/6BYEUjgqUNkH1ByE0+HFz0FLbNXbKyavXmW6xJCfNco4emmOJc+UZn1CKdzbIMjAGKYm7Ym89ai8pYy9Ei5i4uZ037DjNCKRTG4CmvLmnYd4j5a+pzISvQ2yPAGwxrzDHRq3VW6xKjy7mp4Il3vNtm3XNL0V/eguz2gykKfPvLEKppwbG7XoHSLTmr5cuDqP98Zz5n0G1wXXweCEdBOA6uC8fAXVAG997i46qC1r+/DYHKuvVJV0wnY79+Yln/Z38D08BEdbTaLamQizRBnxkDQ1Zs+I/qOyaxTFHQsGkfmCQ7Y2aPAWc2gPAc4hdOQc2G7ebix1ejZV9hiSUlnjhn54BQAvPAJAh2C5o/3acehADO+aMhB0OofOFTNO8+mm/NSiHOS0aC8Cd4rRmD1OTDsb+9sZjy3KGEyyeBCBwIIYjI6QvOYkTdum2nP0plTM0dafE8b+oTD6oXwCQF5S9sQP1Xe7z2Yf3IiPceXF63YTuqXv2sSwEgInBIvH4GDj+6AkX/XgWAIf238xfr4u1dO1ICH9pdkwIP23mZcAzst8h9rJQ1f5sfdr9RHQ99vxgYstV7zzlNPYwB7zDB0OkZnXHRJUIgxEbAkNVxLH0/FwglXadFlMDYNw7RM0ag/Ll1qHp7EziL8bXk2+f2GHQQjiJqyjAcvvslNG09yCyZydlRM4aHDVzsVbkI1TTj6N2vQA6JcE0eAc7StU63xrlHc0OdJWJdT20lJslo3XYM7rwCFDz0+mrnnBGwj8yCIyfreVPf+FmgBJbEOAIGZoqLjg61epYRjitRgqElhFIYHHboHbZ5otGwzBAd2V8OhmZCUrJ9xyqfbz1QhLoN2+c1froHiieodhDdF3UZ6+JaaUf2BVHx5ka4Zo5C8s3no+qNL8BbTYiaOBSHl7x4wtyTYEUjdv/qMaT9/lLmmjFyXuJV0+6MuyQXZSs3sKLH3kGwrCG8rWvayGW27LTFnWcp5qRYMxTmBAAoDN79pXAfLqmzZiZHR108qq5h/Q64zh+JbbPvQaiyCaUvfgj7M3cg8ebZqF+/EwnXTIf7YKk64icAZzMh/XeXoenbAzAPTEbL7iNwjh+CzPt+VdL06b6UYHlDj2vodINQ9/5WBG6f54maPHSpMSN2if9IFZL+7wKUvbwOwdLTFzUE1BK7il/M5cz6sMGS3X4c/M3TsG958h7K8SUVKz/vsk5BeA4RYzNh7pOwUmkNLiSUwFNc4bVlpJC4y3OXlT7Vsa4AQrzmhJjcge/ctQlgMEZGofbj7c8fe/g1SM0+6JxqdUJTYox52NN/CFcxLH7hPVS+/HmXtsbOHLPMPrCv+owUhvx7X0Lzl/tO20gSnkP6zRd7k+dPC68jUZ6DYDFvCKLjGVC9gORfz0Ggrgmm7CQEaxoBhSF+zjhSNOht5t1boi6g8xxsk7MhNXvg21uG0hc/gmNEli/rkRvz69flZROeQ8KVU1D+ysfwF9ag9UAhs/ZPGaGLteeJje5zo0ig0SuasfiuYAxMZpAavKh5fTNq39oCwnEgHF3PJ0TAPioTxsQYmAcn1umiHKACr0p+b9nNFFFE8/b81b7dZfDXNnjde4sQLKoDE2UwWVGjWDqJzp1Om5o27UegprHYPqQvcV40ilmykhCsaoRnd8lJ9/XuKcGBm57EIYdxdb+/3YiEuRNSkq+ZRXQOG9t/47LwptVrvlp85P5XuijRjt7yT685ObZDvEdSUPjv1Rjy1GIkLpgGc98ENH19EGJFC5gso3HjXoTqW9a5po4gUfNGssixA3B06WtgsgxCKBznZUNnt2yKHDcoN2JEJijPIdTinmmIiUyNnDCQVb21GTheHQsGBEvrUffFDnPildPv7ff3G5Yc+/NKRAxOx5G7XoRyJhnABOAselCLfmWwtGVheHGaAVKTD4GahqWGSMdq2R3oGuFlMSDjngVgopzT98/XqlnhRoOXKQriF0xF+fPrIbfrdzFm9lXWbjqwYJlqQJgqTcJCUpcBg7ekyrv9wnshu4MA1Ag8KArQSf23YtWmxQUPrFSfEQOUoHhG1eaYJOPo314z1779TVganzMZMOHA8k51OtQSuq7Zo+okXyi6730LAUoQaGheZ4yJmp28aA4O3bEcTA6B6nmk3nwh6t7fDibJqP8gD/Vf7S2JnjSMuC4+jwVrGkH0PGre3gIlEEL9F3tgH9pvh+visSg5tvqnnWPzI0czFmcJNeo6aimfbBqvqCGwYmkT6su3qmGLTHVDhH2uDCAcUTsBWQHR84i7fjLq38uD/0gVwBiIwIGepPYwY22hkd0knaVGLw7e9VzKiDfuR9+7F4Az6L2H7/uv+VR+ZExWwPwhKEERh259GuXPrysZ/NwdsPRL7CI7wUISZF+wSxZ1b7UdGj/aCX9FXZ0jJ3OENSvljj03PLawvRMUq5tx+JEVs4b8azEGPHLL+lCzZ1bzlnx1R54i6bY5OPzQq7l1q75R7xNHEHPZuPUDn7idxF83FbUfbOuxcNr9WoofX42YWWNWuCbkEOFxE6vftAenUoK1dwiMmfHgzcYnWvcXda0PzpQuIarhPSiBKTMehqRobJt+d7ZY2wLGACHKYh6+9gFmH5xBnJeMZrX/+7ptX5iYokDxBU/YKTJJgewL9AwL7rxNSILsC5y1GiwYgxIUIXsDHWswhIIxFq7RQXUCYq6agOa8I9EHFz3VtqgPmPrGzRr53l+ed50/evXR+1+dp4RE6BOcsGYl49jS19vetyAqXv0EzvGDk5Nung0mySj+1xrIviCgKKh+8wv0uX0+km+YVVLxyicpofLG4zZV4+zQjMVZQHiKzCdvgftgEUyxMQhWNACUgLeZwiKBYrMHnN0ESjmIDW7wViPEJjd0zgg0fnMADRt2InrmcJj7JYDqdWCSDPukAWjafAC8oIPU6gPlBfR75HocvOlfIAYeMReNA2fUQ+eKaPuRKpC9AZiSXQhUNYAz6UF0AqrWboZ727EubWaShMZP9qA1v4hZs9NI867DrOGTXSetYEY4qo5MCVThwJAE74EyBCob2mY7ykmsZbtF7fhE9vjRuqcA5rS4Ha35RQubNu4LL7Arooya1zaj9bZLmC0zhZS+vIFJjR4QjoNtbD+YUmLRsG4HpFavemhCUPfBdoTub1kVOXpgtmP64Pz6NVtPOPsKlNahatXmham3XnhNxMA+sw7e/sz6UxuZEhBCfIQS9b5wFLpoG9LvuBShxtZ15S9vOCV9ImrQIf6aaah863P4i2rCz0AJiTj2t9cx/OV7kP7b+Wj85PQKQxFKQHgeRMe3XT/r+Xw5qm4jtH/O1E78dGYXnYIWesLCG+kSIpG66CIcuP2p8NoaAPiOVKJh095b4i+dRJL+7wJW8vhqmPsnIdjcCs/OQnU7BjRt2g9vaVVJ1OiBxFtYwZq/yg+75rwHytG0+zCzD+iTYh+ZWVJb8a2WoPcdoS1wnylti23UYYDrojEwpLtQveYryEoICddNq5PEIDiXBf6GekROGwz71IGo/2QHmI4Aeh620f3U0REDfOU1iLlsPGKvyIUuwYHa978BbzODGTm0HC1C7FWToHPYwBQFYl0rJMWP+OunwTq8D/wNDZCkIHiLEc6ZI9C6qwBMVqBLdSJY0ovvnQEsKKFy1SawkIijf1kJuaXbCJwxMFkGk+Ts9h82NemRdv/liFs4GZFzhsN58Sj0f/E3MPdL3FT4r3cg+0PgXGYwSTaJ/kCPTkfy+MAkOZs3dSxEKkEJdRu2I9Tsuefw/a+0iQp2akNQROUbGxFq8VxS/942KCEJRMcj+frZqF2/DVKTt8v2oepmHF66Yh4ApN48Vw3pPAFKQETNu19D9gYmVL27Zb3vUGVXn71axAiKKCd3fM5ADBxASb1hUAJMI1MQdUEOBq/8fzCnxm3ac9Pfo915Bd1OpM7yFEnO7tyRmQYlI3JMf1St+KJLB8dCEhrez0Pz7iPMnJGQaxmU0q49lqx0czl1fWwMUBQnZzbUxVw2HrELJiJ2wUTEXDURxgEJ6jEUBYokmcwZ8Yi5ckJ4G9fl48HbelbmY5KcpUhSdq/CgYRAEWWnEgx1bb+iQHJ7l7YvxjtnDIPk86P564NgrOM4ij+Eo4+9DtkXSE696YLlxr6xiLliPEqWv9+lxK7Y4MGhJS+CKQqqPtiCUHVzp3uroPzF9WCMmSInDfpJ1f74qaHNLM4UQiDERaiJdX4JhOcQd+t06J12FD69OpoFROiiI+DZVYz6L3bDMSZbdR+ERIhuD/w1DWrmLmOQG71o2XcM7mNl0Ost8OwthTE+Bvp4O8TaVhy+7yUkXDe9baTFINisqP98J/gIE2R/EJRwEPUKxCYPJCkEGmGE4LAcd3SriBIqXtiAqNzBzL2joIeriskM1R99i9bDJUtDtc0AGCxj06GPssMYr8pNMUVBy5ZDOHbfilzfoUoQShGqd6N0xQZvxYpPelSaO3LPfxF3+cTViqfryL3hs92o+2LnUs/OnlXtFFFG+X82wDFuwGp/aS3AGKhJgLegAqXPfNirK6b65Y2gHJdvHZAKXZwDgcLaHtt0xr2jANXrv91U8conPRO7GODOL0bhc2tKWvcXtl03Q+2XO+A+Wv68M3conLlD1Zoab36BunV5ucHyhh6GUhElVLz5GXizKVtq9akHpgTmzAQU/ON/8BX0lL1QAiL2//pfSPjVtE2WwSlo+nw/qt7dsrLm3S3HX4TWEZS8/NFiatDB1De+y1ecVY/AsRp48ktR+OwaL+E5mLMTu2wTqmtG8+f7wKSOxpS88pGZmvV5/qKekuu+smoULHu7rvHTvV3WO5SQhKMPrkyxDe0LQFWj3Xv94+EkwfDtlRX491Vg13WPlLjmngfryL7wHixD/drtXbcTJTR/dgDVn2xlxf9Y0+W5M0VB7dpvoIuy5gtRNlAdD1k6R5LoGl3QVGfPBkKgT3VCbvVDn+SEIcOF5BvnINTiRqi6EZUvfQr/4SowRYEuOQpSdQuE2AiEaloQd/M0ePeUoGVTvmoA4iMgN/oAAwelJQhQAn2KE6GyRuji7OAcJvj2l4GJCnSJdpgyExCqbUGwogG82YRQdTOsw9LhzjsGatQh7raZqH/7m+N3loRAiImAVNvaM7eCqHkVIATt0TKqG4p01Jtm6ki2/Xu1FjUFONJFniR8SE49njpr6RwNRMFFmyFVe3ofMRMCwWWFVOdRz0VU14868ux9e8IRAB1tP+EjpAScywq5yacm3vX4Xr1uKKzj/DyF6opquw9Ax3Udr01t+Q6dt2kfBR+38293c7VfQy/3r8f2bc+tB23rZYQQ9Rn1FicrK+rIv3PSdftaWvv193pN3YItOn3XITmC4+fwtL1bYGibzfUS4UcJBKcNYn1rz2fa9k4AOP4zOAM01dmuaMbibOmUY0A4CsFhATXqwUQJodqWjpeXdnSypC300zFzMOrf2Rpe8FP/00llk3RLlmpbEAeloAYeLCCpEgus04EV9VxCpAUR0wai8d0dHbpE3Wk73Q/OydrxXbfzx3IfNE5MZ+PzPaAZi65obqizpdMohykyQrUtJ9+OAVKLD/VrtneMwFn4P+iyYW+/DUXpMaUPb992LrHRg4a3t55QWO9H00GerB3fdTt/LPdB48T8wga2PzY0Y3GmEKjVzCxGgClQ/KKaByHJoCY9qFHN4FW8QVCTDkTgwEQZijfY4dYISR1RRgoDZzUCnKpDpARFNSuVELCQCCUgdZmlcFajGj7bNr2X3WqYJGc1gHAUUkvXKnScxQCi56F4gqp2lY4HZzGAKQxye8U6QsDbTZBbVbVbInDgLAZITV5wVgMUX6jjc5MesicAajGAiZJa2zughtVSvaBqRYkSeJsJTJQgtwZATTpQg6AKKQZEVSjRKIAKHGRfCFTHo12sj+r4sBuMhdQ1IbnVDzCAsxnVok6MgRp1IDo+nITIO8xt7ZQBStUZJCHgrIaO/2/Wg8lqCCqT1LBWzmJQn1FIghIQwxnB6jqTjPa62IQjoBaD6rIJyaBmPQCoUWlt7aRmvbr4GxABhan/pkRN3A+EVDdaSIISlEA49VmCUvU5yIrqwuFo2C3GWQ1t7VUHCETHg2+Tv5A9ncJf2yr7cZ2+Y6IMqufVdioMsrstxJWq90EJqO8t0fGgBkFN9IR6X6mO7ziOJINQqr7LPKfmZQS7VgRUs9blDg0nHQ9qFEA4qp5HUrrIxChBqacuFEdBDIL6OwFAdBw4i1FtQ5s3gJr04Ew6KP4QZG8wfM/bB1GaRtR3gxY6cKYQAkOfGGQ8ei1MOSmIu2kazEOSQTgK67B0JNw2G445Q0ANAhIWzYTrqvGImjcSRMfBlpsFIVrNtuWsRljH9wM1CEi7/3I454+GfcYgUKMOiXdcANPwJDgvPQ+x108K/3ipjodtfCZirpuEuFunwz5zMKhRQNzNU2HLzYJ5RCqiLx+jCgm2YR2RjrhfTUX8r2eCChxMA5KQ8eh1cM4bBc5pVi+JEsTdNE3tvAAIThuSbjsfIAQp910KfbpL/THzHGKvmQRiFJDx4NXgI81I+u1cRIzLBqEU5pw0RM4eDsFhQdJdF8M+ZRCIgYfrsnFwLhiL9L9cDc5mADXqEH3lWFinZENw2eC6eAwixmfDNq4foi4ZiX5P3IjI84fBODQRmU/eAi7CCGrWI/qqseG1E9vovohbOCl8nSn3zIcxIw7GjDhEzh2mSmNwBMmLLwI162Ed2w+xN0yBeVQakv90KfQpTlCBQ/yN0xGzMBf2i4eCGnVIe/BKRC8Yh8Tb5oT99oSjcF02DhFTsuG6fiKoxYA+f10I+7RBMKRHgwg8Yq+bBMfsITCNSEXc1ZOgi3fAPm0gUu6ZD8fMwTANSYTz/BzoUqJABA62MZlwzBwC08AEpP35SnAmHYToCKQtuQzUpOpiRV0wArYRGW3vHWBIcSLtoSvR78mbQe0d0WWE5+C6cjysY/vBMiIdcb+aAsJT6JIj0e/R6+GYMQRCrA3tUUqx104CZ1ZlPvRxDiTcPANEz4O3GhF38zQYhyXBtWA8bGP6gXAUttxMuBZOgHFoIpJ/f3GX9wuEIP6m6dClRKr/pgSRFwyFY+YQmEf3QcbD10Cf4kTElAHIevrXiLx4BGxTM3v8rIx9YpH4q+nhY8ZeOxn2GYOQ8qf5Yd2phF/PQNpDV8I4MAEgBJaR6XDMHgrH3OHAiaReNM4K7c6eBbLPDwoKz5YC1Kz8Ekm3zoGxTyw4vQB/QTUa1+5QR2Q6Dq3bjqJ+rRr37xiZjchZQwFCEDl7GKJyh4IIPIjAoWXzITR9sgeQGeQqD7xfF6L21U0AobAMT1MLHwVENK/fA++eEnjzy9Gwahv0cVEglEPj+zvR/PF+GONjEHFex4+RuSX4dpdC8YZAdAIAVYG1ftW3kGo6FZeh6LK+gqA6MzGlxSLtT5fCmJ0AJsmQPAGwoATKC2BeEWXPfoiIcVkgAoeoyUPQvHk/mKQgUF6HxnU7oQREUJ0Az94SeHYVwTYsA5zNCF6nR/P7eyDWtKizNAo0f7IfLRsPQpEk1K7YDM/mY6hfn4f4G6fBtXA8Gj/cFXavsaACEurk4qvxq8q3JgNcs8Yg9tpcgBBIbeG8YqsbUo0HrZ/lo/KFjxG3cLIqPsgUuPMK0PzRXjXxkRI0vr8D4Ek4AZIIHByTh8C/pwJVT30MtI32G9/PQ6CgFua+CZB9QTS8sw2tnx5A1RtfIFBci8b3diBY3YSmj3bDu60YBBykqlYY+8Qg7upJqF+1Fa1fHkLLt4dgnzAAVM/DEB+NtHsuBzUKULwhyO06XwzwH61G7apv0PxNPuR6b/jaDeku8CYDmtftRsvGA+CMOhiy4iA3+KD4RdSt/latO8GY6v4nHYvsYAAJMnBGtdZGw/t5cG88jMpnP0br9qMQoiPgmjsWVc9/CvfGwyj9x9pwHQ4A4O0mGDJiETs/F+CoaqzPG4TGD3ahZf0+HLtvBQJHq9GwahtACJq/PIimtbt7/KaUoATOpA5WOKsBukgbWj7ZD47jYcpKUGu4R9pR8fR6eLYXgVCChBtmQKxoRssn+3sNUtA4N2jG4lzAGGRvEHUbtsOcnQQQAtvwDMTdOE0diROC6ItGI+G22SA6AcRAEXtZLnTJDkTPHQXmCYaTu2KungDXgvFdFs4ZY/DkFcIyMK1LpndnXztvMsCfX6l+pjB4DpTCNqpvxwYEsE8eAF2iA9SojlhNGfFIe2ABCH9yb6TkC6DshfVIv/tyGNJcHW1oQ3EHYIiJhCkzHi07j0Fq8IIQAtuwdMTfNkt1TXEU5sHJiJiUjZYdRyA2uCHYLej7+HVdVEV7o27VN+D0Bri3HkOwvOGk/mslJKLsmQ9gTIqBfdog1SB0v6ZGD+SQGFa2dc4Ziahpw0GI6gqxTcwG0QthtwYLSSh5fBUyn7gZxqw4EI5C57Ij6e6LYeqTAM6sR7CgNpwjoHhDPZ5T53brYyPhO1IRDnH27i2FPj1G7Uy3H4F7TxH63HeVakS70bL5ECAzRJ4/LPyZeXCK6n5siwLzHa6EbXAfVdF3YAr6PnFjD9HH7hCOwtIvBaHyBgAM5kHJiBjRF5xJB39pR/is4uuaW6GPj4TncCl0iXYIESaYk2Pg3l0ESKoLr0fVw+M9v87vlD8EPsIMY1YcrMPSobOYIXv8KHr0bUTNHA7L0FT1utPiIXrdSFg0s9d7pXFu0IzF2dAmzUyoOvq0j8mGr1CNmXfvK0L1fz8PhzE2rNuBiifWgXAU1GRAyb/XIvup/0PRX/4HLtaqGgHGUPf2N6hd8ZXqz2+bdhOOQpfggCe/uGsuQKffvej2wja2ryodouNhTI1WK9x12rbps31wbz0K24QsAIC/uAZFf34DnX+hYq0bnFWv+rk7y5AoqgRH4UNvIn3JleCM+i7y10xS0LBhJ5IXXwzfvrKwvId7fwmqln8a1i8KVTSB+SUYU1ygZgFlz3yIxo37oXfZe7+/bSghGYHiOoQqmroEC4huD4z9E0H1asYysejCHSITZZT+631Y+ifBNjitLbqs475SHa/600MSQICGT3ah/v3tavKapCBwtAZ6V4QaKksAUIJgVSMO/W45kn93kZqh39iK8mUfwl9YhVCDG5HTh6oZ9DxVlXZ7CWMlbe3wFVTCOigdnM2oPuOUSASOVYU7+7p3t6Fh817EXjq+i8uHCOq74j1YhojhHQOC1i2HoUuIBG17NvqkKDRvOwTGGLyHylHwh1cAUQk/L6U1AGpV1xBImzFXRAkNW/bAMqyP+q5GGqBPdEJq9sE2OAN8lCUsTxOelRAC15Xj4N5yGO7thTAOTkLLgSJETRuqrtcInNrmzpGD7b+d7rI1nRTVmayg5LFVkJvUNTR/db26xhSU4DlQCuuQdACA92g5xPIWyK3+trBpje8CzVicKQygggCx0QNDWgysYzPR8Olu+PLLIbZ4wBn1sIzuAyYrCFY1Q+dywDF7CIieQqx1o3njQdR9sBXB8nqINS1gTEGgrAH6WAdsE/uri5BWHQx9Y2EZkQ7eboJnZ3HHKBdqxJPiV0d4wfJ6+A5XwjFtEKw56fCX18KT1ynRzcCBjzKDMQb3tmNQAiGE6lpgHp4KwWVVj6kwNH28G5HThsI8PA3W3CxIIXXhPFBcC8Uvwl9YjYL7X0OgqBaEI/BX1IIxVceq4dPd8B4qV2PhGQOjau6FeWgKiI5HsKYJYlULSv6xGtEXj4EuORKW4elQICFU70agogGyN4h2vSF/YXWXGy62uEHMXbOyA0er0bhpL2zjMmEb2w9E4KAEQmCiBKLnIDV5UfnCp2jYuAcsJIE3GkBNOhj7xMA+fQgaPsiD4g9CavJC54qAY/YQKJKMQHEtgqX1aNiwG/ZZQ8ML6Y6ZQ6BPdaJq5UYoogixyQNjnxjoU50IlNWhJe8oIufmwDQgCdZJWW33VUGoprnNYAKhVje4KCPEmhaUvfAR7JMHwJKTDsvAVLRsOQQWkgGqLuw3f7YPNWu+Uhf029ClOGAelgp9UhTKl68Pfy7Wu+E7XA77xP6wDEtHqNGNUFE9iEWA92h5j2S2xs/2IGp2jvqsx2ZAklU9r/J/fQTL8FRYRvaBId6JYEUDpBYfSv69Fs4LR8E0IBGOmUPCgxXOYQIkwH+kGq3bjsAxKhtiXSvKnv0QkTOGwjw8FY7zh4DoVYPhPVwGFpTAWQyw5KR1GfQwSULQoyo5E47CNDQZQrwd5S99jGB5Iwz9YmDKSoAuwY66d78FYwzV73wFY794+MpqurjGNM4tWp7FmUKg5jsIfHgkytqm3IRXdXfaZTMAdQTVEZ3EwhXSgI6RJghAeB5MapN0oFQdvTFVi6lHdTqOqnOC9iQmQtoE/VhYoTa8rcCFk9nUaBgaVrrtHMES3pZSNYdDVr8nPNc1ya1tlEjakqnC+7cnV4GpBZN0bedozyYnqlHiTPrwZ0xhYJIaGcba3Gjto//O+5E2baruooSE0vAIlSlKRzQOpR3Z6W2zIEI6RrPqPWp7Pry6cK8+I6Ut3YWBtD+7dmHHthogSqgtmounAKFgotSWdEY67l+7OnDbeVXhSAbCceFs/HB9Cp4DC6p1rttnk+Frbx+Rt9dhbwsyYIrSI0tfvRdqhJ0SFDsSKgnUOtXdy5xyFETgw+9ue0Jc+Nkpnd4PgrYZBdcmB9N2DRwBAemS9BcWFWyvNCh3tJXwtC1fSL1XXcLAu1070bX9vkQ5XB2x/f51vj9U4MDa3tVzhZZn0RUtdPZMYVAXOOWe+Q6q4egmbdDbS9y+SNvJDdT1x6+cMAWgR4ggY12UXrt8Jcpdj32ctoe3RTcJkO7tb+u4eshad84naVOp7Y3eFFE7GwEmM3RpAuvletu/UhSwYM/v2utId7RLvdM9nwXreX86vulyXqZ0bNf9u/AeIanrc2Os6zPufH7Wtn3nwYvCeml7p11k5bTuxXFDSVnv72r4HN2fHevlPQLUAUXb9an6VJ126X4v0Ok5y93fd/S49u6DOrW9So99tBnFd4/mhtLQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCmasdDQ0NDQOCm/OGNBea6jNKiGhobG8SBtZWo1APwCjYWxT5wqc6GhoaFxAqhBB0OC84duxo+GX5yxiJ45YqFlYKqqPaShoaHRC4SjiJ03HqaMeK2jaOMXZyx0kdbXMu5bCF1vktgaGhq/eAilsI/JRt/7F66kxp51UH6p/OJUZwFAESUEKuqL9920LMV9oDhca0FDQ+MXDG2rsHjBaGQ+elM2bzYcCtfs0PhlGgtAVdWUPP6cYEV9nuwL4oTyrhoaGj9/KIEQYYY+PopwRl2vhat+yfxijYWGhoaGxqnz/wGlWmWhbusCXwAAAABJRU5ErkJggg==" alt="Amrita Vishwa Vidyapeetham">
+
+    <div class="hero-copy">
+      <p class="byline">// BY DarkDisaster</p>
+      <div id="title-wrap" role="button" tabindex="0" title="Click to replay"><h1 id="title">Asfáleia</h1></div>
+      <p id="etym">ασφάλεια — Greek for "security"</p>
+      <p class="lede">YOUR SHIELD IN THE DIGITAL REALM</p>
+    </div>
+  </header>
+
+  <nav class="top-nav" aria-label="Sections">
+    <a class="nav-item active" href="#hash" data-view="hash"><span>#</span> HASH GENERATOR</a>
+    <a class="nav-item" href="#crypto" data-view="crypto"><span class="nav-lock"><svg class="lock-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg></span> ENCRYPT / DECRYPT</a>
+  </nav>
+
+  <div class="view-stage">
+<section id="crypto" class="cipher-grid">
+    <article class="neo-card encrypt-card">
+      <div class="card-head">
+        <div><h2><span class="head-icon lock-icon" aria-hidden="true"><svg class="lock-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg></span> ENCRYPT</h2><p>Convert plaintext into ciphertext</p></div>
+        <span class="local-badge"><span class="local-dot"></span>LOCAL</span>
+      </div>
+      <div class="field-grid">
+        <label class="field">MODE<span class="method-select-row"><select id="encrypt-ui-select"><option value="aes-gcm">AES-256-GCM</option>
+<option value="xchacha">XChaCha20-Poly1305</option>
+<option value="chacha">ChaCha20-Poly1305</option>
+<option value="aes-cbc">AES-256-CBC</option>
+<option value="3des">Triple DES</option>
+<option value="des">DES</option>
+<option value="rc4">RC4</option>
+<option value="rabbit">Rabbit</option>
+<option value="xor">XOR (repeating key)</option>
+<option value="vigenere">Vigenère</option></select><span class="method-safety-badge" data-select="encrypt-ui-select" aria-label="Safety level"></span></span></label>
+        <div class="field"><span>INPUT TYPE</span><div class="segmented"><button class="seg active" type="button">TEXT</button><button class="seg coming" type="button" disabled>FILE<small>COMING SOON</small></button></div></div>
+      </div>
+      <label class="field block-field">PLAINTEXT
+        <textarea id="encrypt-ui-input" rows="5">Confidential: XXXXXXX XXXXXXXX</textarea>
+      </label>
+      <label class="field block-field">PASSWORD
+        <input type="password" id="encrypt-ui-password" placeholder="Enter your password" autocomplete="off">
+      </label>
+      <div class="card-actions"><button class="primary-btn" id="encrypt-ui-run" type="button"><svg class="lock-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg> &nbsp; ENCRYPT</button><button class="secondary-btn" id="encrypt-ui-clear" type="button">↻ &nbsp; CLEAR</button></div>
+      <p class="ui-error" id="encrypt-ui-error" hidden></p>
+      <div class="cipher-result" id="encrypt-ui-result">
+        <div class="cipher-result-head">
+          <span>CIPHERTEXT</span>
+          <button type="button" class="secondary-btn compact cipher-copy" id="encrypt-ui-copy">COPY</button>
+        </div>
+        <textarea id="encrypt-ui-output" class="cipher-result-box" readonly aria-label="Generated ciphertext" placeholder="Ciphertext will appear here after you click ENCRYPT."></textarea>
+      </div>
+    </article>
+
+    <article class="neo-card decrypt-card">
+      <div class="card-head">
+        <div><h2><span class="head-icon lock-icon" aria-hidden="true"><svg class="lock-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 7-2.65" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg></span> DECRYPT</h2><p>Convert ciphertext into plaintext</p></div>
+        <span class="local-badge"><span class="local-dot"></span>LOCAL</span>
+      </div>
+      <div class="field-grid">
+        <label class="field">MODE<span class="method-select-row"><select id="decrypt-ui-select"><option value="aes-gcm">AES-256-GCM</option>
+<option value="xchacha">XChaCha20-Poly1305</option>
+<option value="chacha">ChaCha20-Poly1305</option>
+<option value="aes-cbc">AES-256-CBC</option>
+<option value="3des">Triple DES</option>
+<option value="des">DES</option>
+<option value="rc4">RC4</option>
+<option value="rabbit">Rabbit</option>
+<option value="xor">XOR (repeating key)</option>
+<option value="vigenere">Vigenère</option></select><span class="method-safety-badge" data-select="decrypt-ui-select" aria-label="Safety level"></span></span></label>
+        <div class="field"><span>INPUT TYPE</span><div class="segmented"><button class="seg active" type="button">TEXT</button><button class="seg coming" type="button" disabled>FILE<small>COMING SOON</small></button></div></div>
+      </div>
+      <label class="field block-field">CIPHERTEXT
+        <textarea id="decrypt-ui-input" rows="5" placeholder="Paste cipher text here..."></textarea>
+      </label>
+      <label class="field block-field">PASSWORD
+        <input type="password" id="decrypt-ui-password" placeholder="Enter your password" autocomplete="off">
+      </label>
+      <div class="card-actions"><button class="decrypt-btn" id="decrypt-ui-run" type="button"><svg class="lock-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 7-2.65" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg> &nbsp; DECRYPT</button><button class="secondary-btn" id="decrypt-ui-clear" type="button">↻ &nbsp; CLEAR</button></div>
+      <p class="ui-error" id="decrypt-ui-error" hidden></p>
+      <div class="cipher-result" id="decrypt-ui-result">
+        <div class="cipher-result-head">
+          <span>PLAINTEXT</span>
+          <button type="button" class="secondary-btn compact cipher-copy" id="decrypt-ui-copy">COPY</button>
+        </div>
+        <textarea id="decrypt-ui-output" class="cipher-result-box" readonly aria-label="Recovered plaintext" placeholder="Plaintext will appear here after you click DECRYPT."></textarea>
+      </div>
+    </article>
+
+  </div>
+  </section>
+<div id="crypto-safety" class="hash-safety-panel" aria-label="Safety classifications">
+    <div class="hash-safety-title"><span class="head-icon">◈</span> SAFETY CLASSIFICATIONS</div>
+    <div class="hash-safety-grid">
+      <div><b class="safety-dot green"></b><strong>GREEN</strong><span>Recommended / modern</span></div>
+      <div><b class="safety-dot yellow"></b><strong>YELLOW</strong><span>Usable with limitations</span></div>
+      <div><b class="safety-dot orange"></b><strong>ORANGE</strong><span>Weak / legacy</span></div>
+      <div><b class="safety-dot red"></b><strong>RED</strong><span>Broken / educational only</span></div>
+    </div>
+  </div>
+
+  <section id="hash" class="neo-card hash-card">
+    <div class="hash-head">
+      <div class="card-head no-margin">
+        <div>
+          <h2><span class="head-icon">#</span> HASH GENERATOR</h2>
+          <p>Generate cryptographic hashes live as you type</p>
+        </div>
+        <div class="hash-status"><span>● LIVE</span><span>● LOCAL</span></div>
+      </div>
+      <button class="primary-btn compact" id="hash-generate" type="button"># &nbsp; GENERATE HASH</button>
+    </div>
+
+    <div class="hash-file-active" id="hash-drop">
+      <div class="hash-file-copy">
+        <span id="hash-drop-label">DROP A .TXT / .DOC / .DOCX / .PDF FILE, OR</span>
+        <small>FILE HASHING — LOCAL ONLY</small>
+      </div>
+      <button type="button" class="secondary-btn" id="hash-browse">BROWSE</button>
+      <input type="file" id="hash-file" accept=".txt,.doc,.docx,.pdf,text/plain,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    </div>
+
+    <label class="hash-text-label" for="hash-input">TEXT TO HASH</label>
+    <div class="hash-text-wrap">
+      <textarea id="hash-input" rows="4">Hi there hello, World!</textarea>
+    </div>
+    <p class="hash-stats" id="hash-stats"></p>
+
+    <details class="all-hashes" open>
+      <summary>ALL HASH ALGORITHMS &amp; SAFETY LEVELS</summary>
+      <div id="hash-rows"></div>
+    </details>
+
+    <div class="hash-safety-panel">
+      <div class="hash-safety-title"><span class="head-icon">◈</span> SAFETY CLASSIFICATIONS</div>
+      <div class="hash-safety-grid">
+        <div><b class="safety-dot green"></b><strong>GREEN</strong><span>Recommended / modern</span></div>
+        <div><b class="safety-dot yellow"></b><strong>YELLOW</strong><span>Usable with limitations</span></div>
+        <div><b class="safety-dot orange"></b><strong>ORANGE</strong><span>Weak / legacy</span></div>
+        <div><b class="safety-dot red"></b><strong>RED</strong><span>Broken / educational only</span></div>
+      </div>
+    </div>
+    <div id="report-actions" class="hidden-engine-actions"></div>
+  </section>
+<footer><p>Asfáleia v1.0 | Built for Secure Futures</p><p class="name">Anirudh Hariharan (CH.SC.U4CYS26006)</p></footer>
+
+  <!-- Hidden functional engine: IDs intentionally preserved for the existing cryptography code. -->
+  <div id="engine" aria-hidden="true">
+    <div id="hash-file-engine"></div>
+    <select id="cipher-select"></select><input id="cipher-password" type="password">
+    <button id="mode-encrypt">ENCRYPT</button><button id="mode-decrypt">DECRYPT</button>
+    <div id="cipher-chip"></div><div id="cipher-note"></div>
+    <button id="cipher-text-mode">TEXT</button><button id="cipher-file-mode" disabled>FILE</button>
+    <div id="cipher-drop"><p id="cipher-drop-label">DROP</p><input type="file" id="cipher-file"><button id="cipher-browse">BROWSE</button></div>
+    <label id="cipher-input-label">PLAINTEXT<textarea id="cipher-input">Confidential: XXXXXXX XXXXXXXX</textarea></label>
+    <label id="cipher-decrypt-input-label">CIPHERTEXT<textarea id="cipher-decrypt-input"></textarea></label>
+    <button id="cipher-run">ENCRYPT</button><p id="cipher-error" hidden></p><span id="cipher-out-label">CIPHERTEXT OUT</span><p id="cipher-output"></p><div id="cipher-actions"></div>
+  </div>
+</div>
+</main>
+
+<script type="module">
+import { md5, ripemd160, sha1 } from "https://esm.sh/@noble/hashes@2.3.0/legacy";
+import { sha224, sha256, sha384, sha512 } from "https://esm.sh/@noble/hashes@2.3.0/sha2";
+import { sha3_256, sha3_512, keccak_256 } from "https://esm.sh/@noble/hashes@2.3.0/sha3";
+import { kt128 } from "https://esm.sh/@noble/hashes@2.3.0/sha3-addons";
+import { blake2b } from "https://esm.sh/@noble/hashes@2.3.0/blake2";
+import { blake3 } from "https://esm.sh/@noble/hashes@2.3.0/blake3";
+import { pbkdf2 } from "https://esm.sh/@noble/hashes@2.3.0/pbkdf2";
+import { gcm, cbc } from "https://esm.sh/@noble/ciphers@2.2.0/aes";
+import { chacha20poly1305, xchacha20poly1305 } from "https://esm.sh/@noble/ciphers@2.2.0/chacha";
+import CryptoJS from "https://esm.sh/crypto-js@4.2.0";
+
+/* ---------- helpers ---------- */
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const toHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
+const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+const b64e = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+const b64d = (t) => { const s = atob(t.trim()); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; };
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; }
+  return t;
+})();
+const crc32 = (bytes) => {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, "0");
+};
+
+/* ---------- hash algorithms ---------- */
+const HASHES = [
+  { id: "crc32", label: "CRC32", safety: "red", tag: "legacy", note: "Checksum only — trivially forged, never for security.", digest: (b) => crc32(b) },
+  { id: "md5", label: "MD5", safety: "red", tag: "legacy", note: "Collisions found in seconds. Legacy/reference only.", digest: (b) => md5(b) },
+  { id: "sha1", label: "SHA-1", safety: "red", tag: "legacy", note: "Broken (SHAttered, 2017). Deprecated everywhere.", digest: (b) => sha1(b) },
+  { id: "ripemd160", label: "RIPEMD-160", safety: "orange", tag: "legacy", note: "No practical break, but small digest and little scrutiny.", digest: (b) => ripemd160(b) },
+  { id: "sha224", label: "SHA-224", safety: "yellow", tag: "legacy", note: "Sound, but 112-bit security — prefer SHA-256+.", digest: (b) => sha224(b) },
+  { id: "sha256", label: "SHA-256", safety: "green", tag: "modern", note: "Industry default. Safe for signatures, integrity, blockchains.", digest: (b) => sha256(b) },
+  { id: "sha384", label: "SHA-384", safety: "green", tag: "modern", note: "SHA-512 truncated; immune to length-extension.", digest: (b) => sha384(b) },
+  { id: "sha512", label: "SHA-512", safety: "green", tag: "modern", note: "Strongest of the SHA-2 family; fast on 64-bit hardware.", digest: (b) => sha512(b) },
+  { id: "sha3_256", label: "SHA3-256", safety: "green", tag: "modern", note: "Keccak-based NIST standard with a different design from SHA-2.", digest: (b) => sha3_256(b) },
+  { id: "sha3_512", label: "SHA3-512", safety: "green", tag: "modern", note: "Maximum-margin SHA-3 variant.", digest: (b) => sha3_512(b) },
+  { id: "keccak256", label: "Keccak-256", safety: "green", tag: "modern", note: "Pre-standard Keccak padding — used by Ethereum.", digest: (b) => keccak_256(b) },
+  { id: "blake2b", label: "BLAKE2b-256", safety: "green", tag: "modern", note: "Faster than SHA-2 with the same security margin.", digest: (b) => blake2b(b, { dkLen: 32 }) },
+  { id: "blake3", label: "BLAKE3", safety: "green", tag: "upcoming", note: "New & rising: parallel, extendable output, very fast.", digest: (b) => blake3(b) },
+  { id: "kt128", label: "KangarooTwelve (KT128)", safety: "green", tag: "upcoming", note: "New & upcoming: Keccak-family XOF being standardised for speed.", digest: (b) => kt128(b, { dkLen: 32 }) },
+];
+
+/* ---------- ciphers ---------- */
+const PBKDF2_ITERS = 210000;
+const deriveKey = (password, salt, len = 32) =>
+  pbkdf2(sha256, enc.encode(password), salt, { c: PBKDF2_ITERS, dkLen: len });
+
+const aead = (nonceLength, create) => ({
+  encrypt(text, password) {
+    const salt = rand(16), nonce = rand(nonceLength);
+    const ct = create(deriveKey(password, salt), nonce).encrypt(enc.encode(text));
+    const packed = new Uint8Array(salt.length + nonce.length + ct.length);
+    packed.set(salt, 0); packed.set(nonce, salt.length); packed.set(ct, salt.length + nonce.length);
+    return b64e(packed);
+  },
+  decrypt(payload, password) {
+    const p = b64d(payload);
+    const key = deriveKey(password, p.slice(0, 16));
+    return dec.decode(create(key, p.slice(16, 16 + nonceLength)).decrypt(p.slice(16 + nonceLength)));
+  },
+});
+
+const aesCbc = {
+  encrypt(text, password) {
+    const salt = rand(16), iv = rand(16);
+    const ct = cbc(deriveKey(password, salt), iv).encrypt(enc.encode(text));
+    const packed = new Uint8Array(32 + ct.length);
+    packed.set(salt, 0); packed.set(iv, 16); packed.set(ct, 32);
+    return b64e(packed);
+  },
+  decrypt(payload, password) {
+    const p = b64d(payload);
+    return dec.decode(cbc(deriveKey(password, p.slice(0, 16)), p.slice(16, 32)).decrypt(p.slice(32)));
+  },
+};
+
+const cjs = (algo) => ({
+  encrypt: (text, password) => algo.encrypt(text, password).toString(),
+  decrypt: (payload, password) => {
+    const out = algo.decrypt(payload.trim(), password).toString(CryptoJS.enc.Utf8);
+    if (!out) throw new Error("Wrong password or corrupt ciphertext");
+    return out;
+  },
+});
+
+const ALPHA = "abcdefghijklmnopqrstuvwxyz";
+function vigenere(text, key, dir) {
+  const k = (key.toLowerCase().replace(/[^a-z]/g, "")) || "a";
+  let ki = 0;
+  return text.replace(/[a-z]/gi, (ch) => {
+    const isUpper = ch === ch.toUpperCase();
+    const idx = (ALPHA.indexOf(ch.toLowerCase()) + dir * ALPHA.indexOf(k[ki++ % k.length]) + 26) % 26;
+    return isUpper ? ALPHA[idx].toUpperCase() : ALPHA[idx];
+  });
+}
+const xorRun = (bytes, password) => {
+  const key = enc.encode(password || " ");
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ key[i % key.length];
+  return out;
+};
+
+const CIPHERS = [
+  { id: "aes-gcm", label: "AES-256-GCM", safety: "green", tag: "modern", note: "Recommended. Authenticated encryption, PBKDF2-SHA256 (210k iters).", ...aead(12, gcm) },
+  { id: "xchacha", label: "XChaCha20-Poly1305", safety: "green", tag: "modern", note: "Modern AEAD with 192-bit nonces — great for random nonces.", ...aead(24, xchacha20poly1305) },
+  { id: "chacha", label: "ChaCha20-Poly1305", safety: "green", tag: "modern", note: "TLS 1.3 cipher suite. Fast in software, no timing pitfalls.", ...aead(12, chacha20poly1305) },
+  { id: "aes-cbc", label: "AES-256-CBC", safety: "yellow", note: "Cipher is sound but unauthenticated — padding-oracle prone.", ...aesCbc },
+  { id: "3des", label: "Triple DES", safety: "orange", tag: "legacy", note: "Deprecated by NIST (Sweet32). Legacy interop only.", ...cjs(CryptoJS.TripleDES) },
+  { id: "des", label: "DES", safety: "red", tag: "legacy", note: "56-bit key — brute-forced in hours since the 1990s.", ...cjs(CryptoJS.DES) },
+  { id: "rc4", label: "RC4", safety: "red", tag: "legacy", note: "Biased keystream, banned from TLS. Historical interest only.", ...cjs(CryptoJS.RC4) },
+  { id: "rabbit", label: "Rabbit", safety: "orange", tag: "legacy", note: "eSTREAM stream cipher — unbroken but effectively abandoned.", ...cjs(CryptoJS.Rabbit) },
+  { id: "xor", label: "XOR (repeating key)", safety: "red", tag: "legacy", note: "Toy cipher — key recovered from ciphertext statistics.",
+    encrypt: (t, p) => b64e(xorRun(enc.encode(t), p)), decrypt: (c, p) => dec.decode(xorRun(b64d(c), p)) },
+  { id: "vigenere", label: "Vigenère", safety: "red", tag: "legacy", note: "16th-century classical cipher. Broken by frequency analysis.",
+    encrypt: (t, p) => vigenere(t, p, 1), decrypt: (c, p) => vigenere(c, p, -1) },
+];
+
+/* ---------- safety chip ---------- */
+const LEVEL_LABEL = { green: "SAFE", yellow: "CAUTION", orange: "WEAK", red: "BROKEN" };
+function chipHTML(safety, tag) {
+  let html = `<span class="chip"><b class="${safety}">${LEVEL_LABEL[safety]}</b>`;
+  if (tag === "upcoming") html += `<b class="tag-new">NEW</b>`;
+  if (tag === "legacy") html += `<b class="tag-legacy">LEGACY</b>`;
+  return html + `</span>`;
+}
+
+/* ---------- copy / download ---------- */
+function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function actionsHTML(id) {
+  return `<button type="button" class="btn" data-copy="${id}">COPY</button>`;
+}
+const valueStore = new Map();   // id -> { value, filename }
+function bindActions(root) {
+  root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-copy]")) e.preventDefault();
+    const copyId = e.target.closest("[data-copy]")?.dataset.copy;
+    const fileId = e.target.closest("[data-file]")?.dataset.file;
+    const entry = valueStore.get(copyId || fileId);
+    if (!entry || !entry.value) return;
+    if (copyId) {
+      copyForSafari(entry.value).then(() => {
+        const btn = root.querySelector(`[data-copy="${copyId}"]`);
+        if (!btn) return;
+        btn.textContent = "COPIED";
+        const targetId = copyId.startsWith("hash-") ? "d-" + copyId.slice(5) : null;
+        if (targetId) {
+          const target = document.getElementById(targetId);
+          target?.classList.remove("hash-flash");
+          void target?.offsetWidth;
+          target?.classList.add("hash-flash");
+        }
+        setTimeout(() => { btn.textContent = "COPY"; }, 1400);
+      });
+    } else {
+      downloadText(entry.filename, entry.value);
+    }
+  });
+}
+bindActions(document.body);
+
+/* ---------- file text extraction (.txt/.md/.csv/.docx/.pdf) ---------- */
+async function extractText(file) {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".pdf")) {
+    const pdfjs = await import("https://esm.sh/pdfjs-dist@4.10.38/build/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const content = await (await pdf.getPage(i)).getTextContent();
+      pages.push(content.items.map((it) => ("str" in it ? it.str : "")).join(" ").replace(/\s+/g, " ").trim());
+    }
+    return { name: file.name, text: pages.join("\n\n"), raw: new Uint8Array(await file.arrayBuffer()) };
+  }
+  if (lower.endsWith(".docx")) {
+    const mammoth = await import("https://esm.sh/mammoth@1.9.0/mammoth.browser.min.js");
+    const m = mammoth.default ?? mammoth;
+    const res = await m.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return { name: file.name, text: res.value, raw: new Uint8Array(await file.arrayBuffer()) };
+  }
+  if (lower.endsWith(".doc")) {
+    return {
+      name: file.name,
+      text: "[Legacy .doc selected — hashing raw file bytes]",
+      raw: new Uint8Array(await file.arrayBuffer())
+    };
+  }
+  return {
+    name: file.name,
+    text: await file.text(),
+    raw: new Uint8Array(await file.arrayBuffer())
+  };
+}
+const safeStem = (name) => (name.replace(/\.[^.]+$/, "") || "asfaleia").replace(/[^a-zA-Z0-9_-]+/g, "_");
+
+function wireDrop(zoneId, labelId, inputId, browseId, onLoaded) {
+  const zone = document.getElementById(zoneId);
+  const label = document.getElementById(labelId);
+  const input = document.getElementById(inputId);
+  document.getElementById(browseId).addEventListener("click", () => input.click());
+  const idle = label.textContent;
+  const handle = async (file) => {
+    if (!file) return;
+    const allowed = /\.(txt|doc|docx|pdf)$/i;
+    if (!allowed.test(file.name)) {
+      label.textContent = "UNSUPPORTED FILE — USE .TXT / .DOC / .DOCX / .PDF";
+      zone.classList.remove("ready");
+      input.value = "";
+      return;
+    }
+    label.textContent = "READING FILE…";
+    try {
+      const res = await extractText(file);
+      label.textContent = "✓ " + res.name + " · READY";
+      zone.classList.add("ready");
+      onLoaded(res);
+    } catch (err) {
+      label.textContent = (err && err.message) || "Could not read that file.";
+    }
+  };
+  input.addEventListener("change", () => handle(input.files?.[0]));
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragging"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+  zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("dragging"); handle(e.dataTransfer.files?.[0]); });
+  return { reset: () => { label.textContent = idle; } };
+}
+
+/* ---------- scramble intro ---------- */
+const GLYPHS = "!<>-_\\/[]{}—=+*^?#01234567890$%&@ΑΒΓΔΕΖΗΘΛΞΠΣΦΨΩ";
+function scramble(el, text, { duration = 2600, delay = 0, glowChars = "" } = {}) {
+  const chars = Array.from(text);
+  const glow = new Set(Array.from(glowChars));
+  const render = (arr) => {
+    el.innerHTML = arr.map((ch, i) => {
+      const content = ch === " " ? "&nbsp;" : ch;
+      const cls = glow.has(chars[i]) ? "title-letter glow-char" : "title-letter";
+      if (el.id === "title") {
+        const center = (chars.length - 1) / 2;
+        const distance = Math.abs(i - center);
+        return `<span class="${cls}" style="--wave-delay:${(distance * 0.14).toFixed(2)}s">${content}</span>`;
+      }
+      return `<span class="${cls}">${content}</span>`;
+    }).join("");
+  };
+  const frameOf = (progress) => chars.map((ch, i) => {
+    if (ch === " " || ch === "\n") return ch;
+    if (progress >= (i / chars.length) * 0.75 + 0.25) return ch;
+    return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+  });
+  let start = 0, frames = 0;
+  render(frameOf(0));
+  const tick = (now) => {
+    if (!start) start = now;
+    const elapsed = now - start - delay;
+    if (elapsed < 0) return requestAnimationFrame(tick);
+    const progress = Math.min(elapsed / duration, 1);
+    if (++frames % 2 === 0 || progress === 1) render(progress === 1 ? chars : frameOf(progress));
+    if (progress < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+const titleEl = document.getElementById("title");
+const etymEl = document.getElementById("etym");
+const TITLE = "Asfáleia";
+const ETYM = 'ασφάλεια — Greek for "security"';
+const playIntro = () => {
+  scramble(titleEl, TITLE, { glowChars: "á" });
+  scramble(etymEl, ETYM, { delay: 200 });
+};
+const titleWrap = document.getElementById("title-wrap");
+titleWrap.addEventListener("click", () => {
+  titleWrap.classList.remove("title-radiate");
+  void titleWrap.offsetWidth;
+  titleWrap.classList.add("title-radiate");
+  playIntro();
+  window.setTimeout(() => titleWrap.classList.remove("title-radiate"), 2600);
+});
+titleWrap.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    titleWrap.click();
+  }
+});
+playIntro();
+
+
+function copyForSafari(text) {
+  const value = String(text ?? "");
+  if (!value) return Promise.reject(new Error("Nothing to copy."));
+
+  // Modern clipboard: call immediately from the button's click gesture.
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    return navigator.clipboard.writeText(value).catch(() => legacyCopy(value));
+  }
+
+  return legacyCopy(value);
+}
+
+function legacyCopy(value) {
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.readOnly = true;
+    ta.setAttribute("aria-hidden", "true");
+
+    // iPad/iPhone Safari is more reliable when the textarea is technically
+    // visible and on-screen rather than display:none or far off-screen.
+    ta.style.position = "fixed";
+    ta.style.left = "0";
+    ta.style.top = "0";
+    ta.style.width = "2px";
+    ta.style.height = "2px";
+    ta.style.padding = "0";
+    ta.style.margin = "0";
+    ta.style.border = "0";
+    ta.style.outline = "0";
+    ta.style.opacity = "0.01";
+    ta.style.background = "transparent";
+    ta.style.color = "transparent";
+    ta.style.zIndex = "2147483647";
+
+    document.body.appendChild(ta);
+
+    try {
+      ta.focus();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand("copy");
+      ta.remove();
+
+      if (ok) {
+        resolve();
+      } else {
+        reject(new Error("Browser refused the copy command."));
+      }
+    } catch (err) {
+      ta.remove();
+      reject(err);
+    }
+  });
+}
+
+/* ---------- hash panel ---------- */
+const hashInput = document.getElementById("hash-input");
+const hashRows = document.getElementById("hash-rows");
+const hashStats = document.getElementById("hash-stats");
+let hashFileName = null;
+let hashRawBytes = null;
+let hashRawName = null;
+
+hashRows.innerHTML = HASHES.map((a) => `
+  <div class="row">
+    <div><p class="algo">${a.label}<span class="algo-info">ⓘ<span class="algo-tooltip"><strong>${a.label}</strong><br>${a.note}<br><br>Safety: ${LEVEL_LABEL[a.safety]}${a.tag ? `<br>Status: ${a.tag.toUpperCase()}` : ""}</span></span></p>
+      <div class="algo-status">${chipHTML(a.safety, a.tag)}</div></div>
+    <div style="min-width:0"><p class="digest" id="d-${a.id}"></p><p class="note">${a.note}</p></div>
+    <div class="actions">${actionsHTML("hash-" + a.id)}</div>
+  </div>`).join("");
+document.getElementById("report-actions").innerHTML = actionsHTML("hash-report");
+
+function renderHashes() {
+  const text = hashInput.value;
+  const bytes = hashRawBytes || enc.encode(text);
+  const source = hashRawName || hashFileName || "manual input";
+  const stem = safeStem(source);
+  const lines = [];
+  for (const a of HASHES) {
+    const out = a.digest(bytes);
+    const hex = typeof out === "string" ? out : toHex(out);
+    document.getElementById("d-" + a.id).textContent = hex;
+    valueStore.set("hash-" + a.id, { value: hex, filename: `${stem}.${a.id}.txt` });
+    lines.push(a.label.padEnd(24) + " " + hex);
+  }
+  hashStats.textContent = `${bytes.length.toLocaleString()} bytes${hashRawBytes ? " · raw file bytes" : ` · ${text.length} characters`}`;
+  valueStore.set("hash-report", {
+    value: ["Asfáleia hash report", `source: ${source}`, `bytes: ${bytes.length}`, "", ...lines].join("\n"),
+    filename: `${stem}.hashes.txt`,
+  });
+}
+hashInput.addEventListener("input", () => {
+  hashFileName = null;
+  hashRawBytes = null;
+  hashRawName = null;
+  hashDrop.reset();
+  document.getElementById("hash-drop")?.classList.remove("ready");
+  renderHashes();
+});
+const hashDrop = wireDrop("hash-drop", "hash-drop-label", "hash-file", "hash-browse", (res) => {
+  hashFileName = res.name;
+  hashRawBytes = res.raw || null;
+  hashRawName = res.name;
+  hashInput.value = res.text || "[File selected — hashing raw file bytes]";
+  renderHashes();
+});
+renderHashes();
+
+/* ---------- cipher panel ---------- */
+const select = document.getElementById("cipher-select");
+select.innerHTML = CIPHERS.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+const cipherInput = document.getElementById("cipher-input");
+const cipherOutput = document.getElementById("cipher-output");
+const cipherError = document.getElementById("cipher-error");
+const inputLabel = document.getElementById("cipher-input-label");
+const outLabel = document.getElementById("cipher-out-label");
+const runBtn = document.getElementById("cipher-run");
+const encBtn = document.getElementById("mode-encrypt");
+const decBtn = document.getElementById("mode-decrypt");
+document.getElementById("cipher-actions").innerHTML = actionsHTML("cipher-out");
+
+let mode = "encrypt";
+let cipherFileName = null;
+let cipherInputMode = "text";
+let cipherRawBytes = null;
+let cipherRawMeta = null;
+const currentCipher = () => CIPHERS.find((c) => c.id === select.value);
+
+function resetOutput() {
+  cipherOutput.innerHTML = `<span style="color:var(--muted-foreground)">Output appears here — copy it, or download it as a .txt file.</span>`;
+  cipherError.hidden = true;
+  valueStore.set("cipher-out", { value: "", filename: "asfaleia.txt" });
+}
+function renderCipherMeta() {
+  const c = currentCipher();
+  document.getElementById("cipher-chip").innerHTML = chipHTML(c.safety, c.tag);
+  document.getElementById("cipher-note").textContent = c.note;
+  encBtn.setAttribute("aria-pressed", String(mode === "encrypt"));
+  decBtn.setAttribute("aria-pressed", String(mode === "decrypt"));
+  runBtn.textContent = mode === "encrypt" ? "ENCRYPT" : "DECRYPT";
+  inputLabel.firstChild.textContent = mode === "encrypt" ? "PLAINTEXT" : "CIPHERTEXT";
+  outLabel.textContent = mode === "encrypt" ? "CIPHERTEXT OUT" : "PLAINTEXT OUT";
+  resetOutput();
+}
+const decryptInput = document.getElementById("cipher-decrypt-input");
+
+function getActiveCipherInput() {
+  return mode === "encrypt" ? cipherInput : decryptInput;
+}
+
+function syncCipherModeFields() {
+  const encryptMode = mode === "encrypt";
+  cipherInput.style.display = encryptMode ? "" : "none";
+  document.getElementById("cipher-input-label").style.display = encryptMode ? "" : "none";
+  decryptInput.style.display = encryptMode ? "none" : "";
+  document.getElementById("cipher-decrypt-input-label").style.display = encryptMode ? "none" : "";
+}
+
+encBtn.addEventListener("click", () => {
+  mode = "encrypt";
+  renderCipherMeta();
+  syncCipherModeFields();
+});
+
+decBtn.addEventListener("click", () => {
+  mode = "decrypt";
+  renderCipherMeta();
+  syncCipherModeFields();
+});
+
+document.querySelectorAll(".algo-info").forEach((info) => {
+  info.setAttribute("tabindex", "0");
+  info.setAttribute("role", "button");
+  info.setAttribute("data-tooltip-touch", "true");
+});
+select.addEventListener("change", renderCipherMeta);
+cipherInput.addEventListener("input", () => {
+  cipherFileName = null;
+  cipherDrop.reset();
+});
+decryptInput.addEventListener("input", () => {
+  cipherFileName = null;
+  cipherDrop.reset();
+});
+const cipherDrop = wireDrop("cipher-drop", "cipher-drop-label", "cipher-file", "cipher-browse", (res) => {
+  cipherFileName = res.name;
+  cipherRawBytes = res.raw || null;
+  cipherRawMeta = {
+    name: res.name,
+    mime: document.getElementById("cipher-file").files?.[0]?.type || "application/octet-stream"
+  };
+  if (cipherInputMode === "text") cipherInput.value = res.text;
+  resetOutput();
+});
+
+
+async function deriveFileKey(password, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERS, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+function downloadBytes(filename, bytes, mime = "application/octet-stream") {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+async function encryptFile(bytes, password, meta) {
+  const salt = rand(16), iv = rand(12);
+  const key = await deriveFileKey(password, salt);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes));
+  return JSON.stringify({
+    asfaleia: "ASF-FILE-1",
+    algorithm: "AES-256-GCM",
+    kdf: "PBKDF2-SHA-256",
+    iterations: PBKDF2_ITERS,
+    name: meta.name,
+    mime: meta.mime || "application/octet-stream",
+    salt: b64e(salt),
+    iv: b64e(iv),
+    ciphertext: b64e(ciphertext)
+  }, null, 2);
+}
+async function decryptFile(payload, password) {
+  const obj = JSON.parse(payload);
+  if (obj.asfaleia !== "ASF-FILE-1" || obj.algorithm !== "AES-256-GCM") {
+    throw new Error("Not an Asfáleia AES file package.");
+  }
+  const key = await deriveFileKey(password, b64d(obj.salt));
+  const bytes = new Uint8Array(await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64d(obj.iv) }, key, b64d(obj.ciphertext)
+  ));
+  return { bytes, name: obj.name || "decrypted-file", mime: obj.mime || "application/octet-stream" };
+}
+
+const cipherTextMode = document.getElementById("cipher-text-mode");
+const cipherFileMode = document.getElementById("cipher-file-mode");
+function setCipherInputMode(next) {
+  cipherInputMode = next;
+  cipherTextMode.setAttribute("aria-pressed", String(next === "text"));
+  cipherFileMode.setAttribute("aria-pressed", "false");
+  document.getElementById("cipher-input").style.display = next === "text" ? "" : "none";
+  document.getElementById("cipher-drop").style.display = next === "file" ? "flex" : "none";
+  if (next === "file") {
+    document.getElementById("cipher-drop-label").textContent =
+      mode === "encrypt" ? "DROP A FILE TO ENCRYPT, OR" : "DROP AN .ASF.JSON PACKAGE TO DECRYPT, OR";
+  }
+  resetOutput();
+}
+cipherTextMode.addEventListener("click", () => setCipherInputMode("text"));
+cipherFileMode.addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+});
+
+
+// Hard guard: never allow encryption/decryption to start without a password.
+runBtn.addEventListener("click", (event) => {
+  const passwordField = document.getElementById("cipher-password");
+  if (!passwordField || !passwordField.value.trim()) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const message = mode === "encrypt"
+      ? "Please enter a password before encrypting."
+      : "Please enter a password before decrypting.";
+    const error = document.getElementById("cipher-error");
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+    passwordField?.focus();
+    window.alert(message);
+  }
+}, true);
+
+
+// Password gate: runs before the encryption/decryption handler.
+runBtn.addEventListener("click", function (event) {
+  const field = document.getElementById("cipher-password");
+  if (!field || field.value.trim() !== "") return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  const error = document.getElementById("cipher-error");
+  error.textContent = mode === "encrypt"
+    ? "PASSWORD REQUIRED — Enter a password to encrypt."
+    : "PASSWORD REQUIRED — Enter a password to decrypt.";
+  error.hidden = false;
+  error.style.display = "block";
+
+  field.classList.remove("password-required");
+  void field.offsetWidth;
+  field.classList.add("password-required");
+  field.focus();
+}, true);
+
+runBtn.addEventListener("click", async () => {
+  const c = currentCipher();
+  const password = document.getElementById("cipher-password").value;
+  cipherError.hidden = true;
+  if (!password.trim()) {
+    cipherError.textContent = mode === "encrypt"
+      ? "Please enter a password before encrypting."
+      : "Please enter a password before decrypting.";
+    cipherError.hidden = false;
+    const passwordField = document.getElementById("cipher-password");
+    passwordField.classList.remove("password-required");
+    void passwordField.offsetWidth;
+    passwordField.classList.add("password-required");
+    passwordField.focus();
+    return;
+  }
+  try {
+    if (cipherInputMode === "file") {
+      if (c.id !== "aes-gcm") {
+        throw new Error("File mode uses AES-256-GCM so binary files can be restored byte-for-byte.");
+      }
+      if (mode === "encrypt") {
+        if (!cipherRawBytes || !cipherRawMeta) throw new Error("Choose a file first.");
+        const out = await encryptFile(cipherRawBytes, password, cipherRawMeta);
+        cipherOutput.textContent = out;
+        valueStore.set("cipher-out", {
+          value: out,
+          filename: `${safeStem(cipherRawMeta.name)}.asf.json`
+        });
+      } else {
+        if (!cipherRawBytes) throw new Error("Choose an .asf.json package first.");
+        const result = await decryptFile(dec.decode(cipherRawBytes), password);
+        cipherOutput.textContent = `${result.name}\n${result.bytes.length.toLocaleString()} bytes restored`;
+        valueStore.set("cipher-out", { value: "", filename: result.name });
+        document.getElementById("cipher-actions").innerHTML =
+          `<button class="btn" id="download-restored">DOWNLOAD FILE</button>`;
+        document.getElementById("download-restored").onclick = () =>
+          downloadBytes(result.name, result.bytes, result.mime);
+      }
+      return;
+    }
+
+    const out = mode === "encrypt" ? c.encrypt(getActiveCipherInput().value, password) : c.decrypt(getActiveCipherInput().value, password);
+    cipherOutput.textContent = out;
+    const stem = cipherFileName ? safeStem(cipherFileName) : "asfaleia";
+    valueStore.set("cipher-out", {
+      value: out,
+      filename: `${stem}.${c.id}.${mode === "encrypt" ? "cipher" : "plain"}.txt`,
+    });
+  } catch (err) {
+    resetOutput();
+
+    // Never expose authentication/tag internals to the user. For decryption,
+    // any authentication failure (including a wrong password) is presented
+    // consistently as "Incorrect password".
+    if (mode === "decrypt") {
+      cipherError.textContent = "Incorrect password";
+    } else {
+      cipherError.textContent = err && err.message
+        ? `Failed: ${err.message}`
+        : "Failed — encryption could not be completed.";
+    }
+    cipherError.hidden = false;
+  }
+});
+renderCipherMeta();
+setCipherInputMode("text");
+syncCipherModeFields();
+</script>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const hashInput = document.getElementById("hash-input");
+  if (hashInput) {
+    hashInput.value = "Hi there hello, World!";
+    hashInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+</script>
+<script>
+(() => {
+  const q=id => document.getElementById(id);
+  const encSelect=q('encrypt-ui-select'), decSelect=q('decrypt-ui-select'), hashSelect=q('hash-ui-select');
+  const fillSelect=(el, source) => { if(!el||!source) return; el.innerHTML=Array.from(source.options).map(o=>o.cloneNode(true)).map(o=>o.outerHTML).join(''); el.value=source.value; };
+  const syncSelects=()=>{
+    const source = q('cipher-select');
+    if (!source || !source.options.length) return false;
+    fillSelect(encSelect, source);
+    fillSelect(decSelect, source);
+    return true;
+  };
+  if (!syncSelects()) {
+    const waitForCiphers = setInterval(() => {
+      if (syncSelects()) clearInterval(waitForCiphers);
+    }, 50);
+    setTimeout(() => clearInterval(waitForCiphers), 5000);
+  }
+
+  const updateCipherMeta = () => {
+    const source = q('cipher-select');
+    if (!source || !source.options.length) return;
+    [encSelect, decSelect].forEach((sel) => {
+      const meta = document.querySelector(`.cipher-method-meta[data-for="${sel.id}"]`);
+      const opt = source.options[sel.selectedIndex] || source.options[0];
+      if (meta && opt) meta.textContent = opt.textContent;
+    });
+  };
+  encSelect?.addEventListener('change', updateCipherMeta);
+  decSelect?.addEventListener('change', updateCipherMeta);
+  const metaTimer = setInterval(() => {
+    if (syncSelects()) {
+      updateCipherMeta();
+      clearInterval(metaTimer);
+    }
+  }, 75);
+  setTimeout(() => clearInterval(metaTimer), 5000);
+
+  // Live hash UI: every algorithm is available, safety/status stays nearby,
+  // and the selected digest updates on every keystroke.
+  if (hashSelect) {
+    hashSelect.innerHTML = HASHES.map(a =>
+      `<option value="${a.id}">${a.label}</option>`
+    ).join("");
+    hashSelect.value = "sha256";
+  }
+
+  const refreshHashFeature = () => {
+    if (!hashSelect) return;
+    const id = hashSelect.value;
+    const algo = HASHES.find(a => a.id === id) || HASHES[0];
+    const value = q('d-' + id)?.textContent || "";
+    q('hash-feature-value').textContent = value;
+    q('hash-ui-count').textContent = `${q('hash-input').value.length} / ∞`;
+
+    const meta = q('hash-algorithm-meta');
+    if (meta) {
+      const status = algo.tag === "upcoming" ? "NEW / RISING" :
+                     algo.tag === "modern" ? "MODERN" : "LEGACY";
+      meta.textContent = `${LEVEL_LABEL[algo.safety]} · ${status} · ${algo.note}`;
+    }
+  };
+
+  hashSelect?.addEventListener('change', refreshHashFeature);
+
+  // The existing renderHashes() listener does the actual hashing on every input.
+  q('hash-input')?.addEventListener('input', () => {
+    requestAnimationFrame(refreshHashFeature);
+  });
+
+  q('hash-generate')?.addEventListener('click', () => {
+    q('hash-input')?.dispatchEvent(new Event('input', { bubbles: true }));
+    refreshHashFeature();
+  });
+
+  q('hash-feature-copy')?.addEventListener('click', () => {
+    const id = hashSelect?.value;
+    q('d-' + id)?.parentElement?.parentElement?.querySelector('[data-copy]')?.click();
+    q('hash-feature-copy').textContent = '✓';
+    setTimeout(() => q('hash-feature-copy').textContent = '□', 900);
+  });
+
+  setTimeout(refreshHashFeature, 120);
+  // Hide legacy drop/file engine UI so FILE stays a visual Coming Soon feature.
+  ['cipher-drop','cipher-file'].forEach(id=>{const el=q(id);if(el)el.style.display='none';});
+})();
+
+  // Main app views: HASH is the default; ENCRYPT / DECRYPT is the second tab.
+  (() => {
+    const navItems = [...document.querySelectorAll(".top-nav .nav-item[data-view]")];
+
+    function showView(view, updateHash = true) {
+      const target = view === "crypto" ? "crypto" : "hash";
+      document.body.classList.remove("view-hash", "view-crypto");
+      document.body.classList.add("view-" + target);
+
+      navItems.forEach(item => {
+        const active = item.dataset.view === target;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-current", active ? "page" : "false");
+      });
+
+      if (updateHash && history.replaceState) {
+        history.replaceState(null, "", "#" + target);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    navItems.forEach(item => {
+      item.addEventListener("click", event => {
+        event.preventDefault();
+        showView(item.dataset.view);
+      });
+    });
+
+    const initial = location.hash === "#crypto" ? "crypto" : "hash";
+    showView(initial, false);
+  })();
+
+</script>
+
+<script>
+/* Standalone tab switcher — intentionally independent of the hash/encryption engine. */
+document.addEventListener("DOMContentLoaded", function () {
+  var tabs = document.querySelectorAll(".top-nav .nav-item[data-view]");
+  if (!tabs.length) return;
+
+  function activate(view) {
+    var isCrypto = view === "crypto";
+    document.body.classList.toggle("view-hash", !isCrypto);
+    document.body.classList.toggle("view-crypto", isCrypto);
+
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute("data-view") === view;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-current", active ? "page" : "false");
+    });
+
+    if (window.history && history.replaceState) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function (event) {
+      event.preventDefault();
+      activate(tab.getAttribute("data-view"));
+    });
+  });
+
+  activate(location.hash === "#crypto" ? "crypto" : "hash");
+});
+</script>
+
+
+<script>
+window.addEventListener("load", function () {
+  window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+}, { once: true });
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const safety = {
+    "aes-gcm": ["🟢", "green", "MODERN"],
+    "xchacha": ["🟢", "green", "MODERN"],
+    "chacha": ["🟢", "green", "MODERN"],
+    "aes-cbc": ["🟡", "yellow", "USE WITH LIMITATIONS"],
+    "3des": ["🟠", "orange", "LEGACY"],
+    "des": ["🔴", "red", "BROKEN / LEGACY"],
+    "rc4": ["🔴", "red", "BROKEN / LEGACY"],
+    "rabbit": ["🟠", "orange", "LEGACY"],
+    "xor": ["🔴", "red", "LEGACY"],
+    "vigenere": ["🔴", "red", "LEGACY"]
+  };
+  function updateBadge(select) {
+    if (!select) return;
+    const badge = document.querySelector('.method-safety-badge[data-select="' + select.id + '"]');
+    if (!badge) return;
+    const item = safety[select.value] || ["", "unknown", "UNKNOWN"];
+    badge.className = "method-safety-badge " + item[1];
+    badge.innerHTML = '<span class="safety-icon" aria-hidden="true"></span>';
+    badge.title = item[2];
+  }
+  ["encrypt-ui-select", "decrypt-ui-select"].forEach(function (id) {
+    const select = document.getElementById(id);
+    if (!select) return;
+    select.addEventListener("change", function () { updateBadge(select); });
+    updateBadge(select);
+  });
+});
+</script>
+
+
+<script>
+/* Visible Encrypt / Decrypt UI bridge.
+   Uses the existing tested hidden crypto engine so the visible controls
+   always execute the same encryption/decryption implementation. */
+(function () {
+  function initVisibleCrypto() {
+    const $ = id => document.getElementById(id);
+
+    const encInput = $("encrypt-ui-input");
+    const encPassword = $("encrypt-ui-password");
+    const encSelect = $("encrypt-ui-select");
+    const encRun = $("encrypt-ui-run");
+    const encClear = $("encrypt-ui-clear");
+    const encError = $("encrypt-ui-error");
+    const encOutput = $("encrypt-ui-output");
+    const encCopy = $("encrypt-ui-copy");
+
+    const decInput = $("decrypt-ui-input");
+    const decPassword = $("decrypt-ui-password");
+    const decSelect = $("decrypt-ui-select");
+    const decRun = $("decrypt-ui-run");
+    const decClear = $("decrypt-ui-clear");
+    const decError = $("decrypt-ui-error");
+    const decOutput = $("decrypt-ui-output");
+    const decCopy = $("decrypt-ui-copy");
+
+    const engineSelect = $("cipher-select");
+    const enginePassword = $("cipher-password");
+    const engineInput = $("cipher-input");
+    const engineDecryptInput = $("cipher-decrypt-input");
+    const engineRun = $("cipher-run");
+    const engineEncMode = $("mode-encrypt");
+    const engineDecMode = $("mode-decrypt");
+    const engineOutput = $("cipher-output");
+    const engineError = $("cipher-error");
+
+    if (!encRun || !decRun || !engineRun || !engineSelect ||
+        !enginePassword || !engineInput || !engineDecryptInput) return false;
+
+    const showError = (el, msg) => {
+      el.textContent = msg || "";
+      el.hidden = !msg;
+    };
+
+    async function waitForEngineOutput() {
+      for (let i = 0; i < 160; i++) {
+        await new Promise(resolve => setTimeout(resolve, 25));
+
+        if (engineError && !engineError.hidden && engineError.textContent) {
+          throw new Error(engineError.textContent.replace(/^Failed:\s*/i, ""));
+        }
+
+        const text = (engineOutput?.textContent || "").trim();
+        if (text && !/^Output appears here/i.test(text)) return text;
+      }
+      throw new Error("No output was returned by the encryption engine.");
+    }
+
+    async function execute(kind) {
+      const encrypting = kind === "encrypt";
+      const input = encrypting ? encInput : decInput;
+      const password = encrypting ? encPassword : decPassword;
+      const select = encrypting ? encSelect : decSelect;
+      const output = encrypting ? encOutput : decOutput;
+      const error = encrypting ? encError : decError;
+
+      showError(error, "");
+      output.value = "";
+
+      if (!password.value.trim()) {
+        showError(error, "PASSWORD REQUIRED — Enter a password first.");
+        password.focus();
+        return;
+      }
+
+      if (!input.value) {
+        showError(error, encrypting
+          ? "PLAINTEXT REQUIRED — Enter text to encrypt."
+          : "CIPHERTEXT REQUIRED — Paste ciphertext to decrypt.");
+        input.focus();
+        return;
+      }
+
+      try {
+        // Sync visible method/password/input into the proven engine.
+        engineSelect.value = select.value;
+        engineSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        enginePassword.value = password.value;
+
+        if (encrypting) {
+          engineEncMode.click();
+          engineInput.value = input.value;
+          engineInput.dispatchEvent(new Event("input", { bubbles: true }));
+        } else {
+          engineDecMode.click();
+          engineDecryptInput.value = input.value.trim();
+          engineDecryptInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+
+        engineOutput.textContent = "";
+        engineError.hidden = true;
+        engineRun.click();
+
+        const result = await waitForEngineOutput();
+        output.value = result;
+        output.placeholder = "";
+      } catch (err) {
+        showError(
+          error,
+          encrypting
+            ? ("FAILED — " + (err?.message || "Encryption failed."))
+            : "INCORRECT PASSWORD"
+        );
+      }
+    }
+
+    encRun.onclick = () => execute("encrypt");
+    decRun.onclick = () => execute("decrypt");
+
+    encClear.onclick = () => {
+      encInput.value = "";
+      encPassword.value = "";
+      encOutput.value = "";
+      showError(encError, "");
+    };
+
+    decClear.onclick = () => {
+      decInput.value = "";
+      decPassword.value = "";
+      decOutput.value = "";
+      showError(decError, "");
+    };
+
+    function copyOutput(output, button) {
+      const value = String(output?.value ?? "");
+      if (!value) {
+        button.textContent = "NO OUTPUT";
+        setTimeout(() => button.textContent = "COPY", 1100);
+        return;
+      }
+
+      // Keep the first clipboard call synchronous with the user's click.
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(value).then(() => {
+            copiedFeedback(button);
+          }).catch(() => {
+            if (legacyCopySync(value)) copiedFeedback(button);
+          });
+          return;
+        }
+      } catch (_) {}
+
+      if (legacyCopySync(value)) copiedFeedback(button);
+    }
+
+    function copiedFeedback(button) {
+      const old = button.textContent;
+      button.textContent = "COPIED";
+      setTimeout(() => { button.textContent = old || "COPY"; }, 1100);
+    }
+
+    function legacyCopySync(value) {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.readOnly = true;
+      ta.setAttribute("aria-hidden", "true");
+      ta.style.position = "fixed";
+      ta.style.left = "0";
+      ta.style.top = "0";
+      ta.style.width = "2px";
+      ta.style.height = "2px";
+      ta.style.padding = "0";
+      ta.style.margin = "0";
+      ta.style.border = "0";
+      ta.style.outline = "0";
+      ta.style.opacity = "0.01";
+      ta.style.zIndex = "2147483647";
+      document.body.appendChild(ta);
+
+      try {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, value.length);
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (_) {
+        ta.remove();
+        return false;
+      }
+    }
+
+    encCopy.onclick = (e) => {
+      e.preventDefault();
+      copyOutput(encOutput, encCopy);
+    };
+
+    decCopy.onclick = (e) => {
+      e.preventDefault();
+      copyOutput(decOutput, decCopy);
+    };
+
+    return true;
+  }
+
+  if (!initVisibleCrypto()) {
+    window.addEventListener("load", initVisibleCrypto, { once: true });
+    setTimeout(initVisibleCrypto, 300);
+    setTimeout(initVisibleCrypto, 1000);
+  }
+})();
+</script>
+
+</body>
+</html>
